@@ -19,7 +19,8 @@
     "infra:down": "docker compose --env-file infra/.env -f infra/compose.dev.yaml down",
     "theme:generate": "node scripts/generate-theme.mjs",
     "setup": "pnpm install && node scripts/pin-dependencies.mjs && pnpm install --offline --lockfile-only && pnpm build && pnpm typecheck && pnpm lint",
-    "test:auth": "pnpm --filter './packages/*' build && pnpm --filter @tender/api test && pnpm --filter @tender/worker test"
+    "test:auth": "pnpm --filter './packages/*' build && pnpm --filter @tender/api test && pnpm --filter @tender/worker test",
+    "test:localization": "node --test scripts/test/localization.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
