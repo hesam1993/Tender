@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 export default function VerifyEmailPage() {
   const [message, setMessage] = useState('برای تأیید نشانی ایمیل، ادامه را بزنید.');
   const [pending, setPending] = useState(false);
@@ -38,13 +39,9 @@ export default function VerifyEmailPage() {
         {message}
       </p>
       {!done ? (
-        <button
-          onClick={() => void verify()}
-          disabled={pending}
-          className="min-h-12 rounded-lg bg-primary px-6 py-3 font-semibold"
-        >
+        <Button onClick={() => void verify()} disabled={pending}>
           {pending ? 'در حال بررسی…' : 'ادامه و تأیید ایمیل'}
-        </button>
+        </Button>
       ) : null}
       <Link href="/verification-request" className="py-3 underline">
         درخواست ایمیل تازه

@@ -1,6 +1,10 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Field, FieldLabel, FieldGroup } from '@/components/ui/field';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { authAccepted, authEmailSchema } from '@tender/contracts';
 export default function VerificationRequestPage() {
   const [email, setEmail] = useState('');
@@ -40,30 +44,32 @@ export default function VerificationRequestPage() {
       <h1 className="text-3xl font-semibold">درخواست ایمیل تأیید</h1>
       <p className="leading-8">فقط جدیدترین پیوند معتبر است. ممکن است ایمیل قدیمی دیرتر برسد.</p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-busy={pending}>
-        <label htmlFor="email">ایمیل</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          dir="ltr"
-          autoComplete="email"
-          inputMode="email"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          disabled={pending}
-          className="h-12 rounded-lg border border-input px-3 focus-visible:outline-2 focus-visible:outline-ring"
-        />
-        <button
-          disabled={pending}
-          className="min-h-12 rounded-lg bg-primary px-6 py-3 font-semibold"
-        >
-          {pending ? 'در حال ارسال…' : 'درخواست ایمیل تازه'}
-        </button>
+        <FieldGroup>
+          <Field data-disabled={pending}>
+            <FieldLabel htmlFor="email">ایمیل</FieldLabel>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              dir="ltr"
+              autoComplete="email"
+              inputMode="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              disabled={pending}
+            />
+          </Field>
+          <Button disabled={pending}>{pending ? 'در حال ارسال…' : 'درخواست ایمیل تازه'}</Button>
+        </FieldGroup>
       </form>
-      <p role="status" className="leading-8">
-        {message}
-      </p>
+      <div role="status">
+        {message ? (
+          <Alert role="presentation">
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
       <Link href="/signin" className="py-3 underline">
         ورود
       </Link>

@@ -1,13 +1,19 @@
 'use client';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 import { authAccepted, passwordRequirements, signupSchema } from '@tender/contracts';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Field, FieldLabel, FieldDescription, FieldError, FieldGroup } from '@/components/ui/field';
+import {
+  InputGroup,
+  InputGroupInput,
+  InputGroupAddon,
+  InputGroupButton,
+} from '@/components/ui/input-group';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
-// Native controls pending official shadcn generation (registry unavailable in this environment).
-const control =
-  'h-12 w-full rounded-lg border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-const action =
-  'min-h-12 rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60';
 export function SignupForm() {
   const [email, setEmail] = useState('');
   const [visible, setVisible] = useState(false);
@@ -16,6 +22,7 @@ export function SignupForm() {
   const [message, setMessage] = useState('');
   const [fields, setFields] = useState<{ email?: string; password?: string }>({});
   const password = useRef<HTMLInputElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -27,6 +34,8 @@ export function SignupForm() {
         ...(errors.email ? { email: 'نشانی ایمیل معتبر وارد کنید.' } : {}),
         ...(errors.password ? { password: passwordRequirements } : {}),
       });
+      if (errors.email) emailInput.current?.focus();
+      else password.current?.focus();
       return;
     }
     await request('/api/v1/auth/sign-up', parsed.data);
@@ -71,66 +80,64 @@ export function SignupForm() {
         <p className="text-muted-foreground">هم‌بازی بعدی‌ات را پیدا کن. هم‌سطح تو، نزدیک تو.</p>
       </header>
       {!accepted ? (
-        <form noValidate onSubmit={submit} className="flex flex-col gap-5" aria-busy={pending}>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="email">ایمیل</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              dir="ltr"
-              autoComplete="email"
-              inputMode="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={control}
-              aria-invalid={Boolean(fields.email)}
-              aria-describedby={fields.email ? 'email-error' : undefined}
-              disabled={pending}
-            />
-            {fields.email ? (
-              <p id="email-error" role="alert">
-                {fields.email}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="password">رمز عبور</label>
-            <p id="password-help" className="text-sm leading-7 text-muted-foreground">
-              {passwordRequirements}
-            </p>
-            <input
-              ref={password}
-              id="password"
-              name="password"
-              type={visible ? 'text' : 'password'}
-              dir="ltr"
-              autoComplete="new-password"
-              required
-              className={control}
-              aria-invalid={Boolean(fields.password)}
-              aria-describedby={`password-help${fields.password ? ' password-error' : ''}`}
-              disabled={pending}
-            />
-            <button
-              type="button"
-              className="min-h-12 self-start rounded-lg px-3 underline focus-visible:outline-2 focus-visible:outline-ring"
-              onClick={() => setVisible((value) => !value)}
-              aria-controls="password"
-              aria-pressed={visible}
-            >
-              {visible ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
-            </button>
-            {fields.password ? (
-              <p id="password-error" role="alert">
-                {fields.password}
-              </p>
-            ) : null}
-          </div>
-          <button type="submit" disabled={pending} className={action}>
-            {pending ? 'در حال ارسال…' : 'ساخت حساب'}
-          </button>
+        <form noValidate onSubmit={submit} aria-busy={pending}>
+          <FieldGroup>
+            <Field data-invalid={Boolean(fields.email)} data-disabled={pending}>
+              <FieldLabel htmlFor="email">ایمیل</FieldLabel>
+              <Input
+                ref={emailInput}
+                id="email"
+                name="email"
+                type="email"
+                dir="ltr"
+                autoComplete="email"
+                inputMode="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                aria-invalid={Boolean(fields.email)}
+                aria-describedby={fields.email ? 'email-error' : undefined}
+                disabled={pending}
+              />
+              {fields.email ? <FieldError id="email-error">{fields.email}</FieldError> : null}
+            </Field>
+            <Field data-invalid={Boolean(fields.password)} data-disabled={pending}>
+              <FieldLabel htmlFor="password">رمز عبور</FieldLabel>
+              <FieldDescription id="password-help">{passwordRequirements}</FieldDescription>
+              <InputGroup data-disabled={pending}>
+                <InputGroupInput
+                  ref={password}
+                  id="password"
+                  name="password"
+                  type={visible ? 'text' : 'password'}
+                  dir="ltr"
+                  autoComplete="new-password"
+                  required
+                  aria-invalid={Boolean(fields.password)}
+                  aria-describedby={`password-help${fields.password ? ' password-error' : ''}`}
+                  disabled={pending}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-sm"
+                    onClick={() => setVisible((value) => !value)}
+                    disabled={pending}
+                    aria-label={visible ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
+                    aria-controls="password"
+                    aria-pressed={visible}
+                  >
+                    {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              {fields.password ? (
+                <FieldError id="password-error">{fields.password}</FieldError>
+              ) : null}
+            </Field>
+            <Button type="submit" disabled={pending}>
+              {pending ? 'در حال ارسال…' : 'ساخت حساب'}
+            </Button>
+          </FieldGroup>
         </form>
       ) : (
         <div className="flex flex-col gap-4">
@@ -138,17 +145,16 @@ export function SignupForm() {
           <p>
             ایمیل: <bdi>{email}</bdi>
           </p>
-          <button
+          <Button
             type="button"
-            className={action}
             disabled={pending}
             onClick={() => void request('/api/v1/auth/verification-requests', { email })}
           >
             {pending ? 'در حال ارسال…' : 'درخواست دوبارهٔ ایمیل تأیید'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="min-h-12 underline"
+            variant="ghost"
             disabled={pending}
             onClick={() => {
               setAccepted(false);
@@ -156,15 +162,19 @@ export function SignupForm() {
             }}
           >
             اصلاح نشانی ایمیل
-          </button>
+          </Button>
         </div>
       )}
-      <p role="status" aria-live="polite" className="leading-8">
-        {message}
-      </p>
-      <Link className="min-h-12 py-3 underline" href="/verification-request">
-        درخواست ایمیل تأیید
-      </Link>
+      <div role="status" aria-live="polite">
+        {message ? (
+          <Alert role="presentation">
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+      <Button asChild variant="link" className="self-start">
+        <Link href="/verification-request">درخواست ایمیل تأیید</Link>
+      </Button>
       <p className="text-sm leading-7">
         حساب دارید؟{' '}
         <Link className="underline underline-offset-4" href="/signin">

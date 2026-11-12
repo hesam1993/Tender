@@ -8,7 +8,7 @@ export class AuthController {
   constructor(@Inject(RegistrationService) private readonly registration: RegistrationService) {}
   private async respond(req: Request, res: Response, action: () => Promise<unknown>) {
     res.setHeader('Cache-Control', 'no-store');
-    // Same-origin JSON requests only. Express proxy trust remains disabled.
+    // Same-origin JSON requests only. Proxy trust is limited centrally to explicitly configured proxy IPs.
     if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('application/json')) {
       return res.status(403).json({ message: 'درخواست مجاز نیست.' });
     }
