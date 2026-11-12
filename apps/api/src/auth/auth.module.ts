@@ -1,0 +1,41 @@
+import { Module, Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
+import { createDatabase } from '@tender/database';
+import { AuthController } from './auth.controller.js';
+import { RegistrationService } from './registration.service.js';
+const DATABASE = Symbol('auth-database');
+@Injectable()
+class DatabaseLifecycle implements OnApplicationShutdown {
+  constructor(@Inject(DATABASE) private readonly database: ReturnType<typeof createDatabase>) {}
+  async onApplicationShutdown() {
+    await this.database.close();
+  }
+}
+@Module({
+  controllers: [AuthController],
+  providers: [
+    {
+      provide: DATABASE,
+      useFactory: () => {
+        if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
+        return createDatabase(process.env.DATABASE_URL);
+      },
+    },
+    {
+      provide: RegistrationService,
+      inject: [DATABASE],
+      useFactory: (database: ReturnType<typeof createDatabase>) => {
+        const secret = process.env.BETTER_AUTH_SECRET;
+        const origin = process.env.PUBLIC_APP_ORIGIN;
+        if (!secret || secret.length < 32 || !origin || new URL(origin).origin !== origin)
+          throw new Error(
+            'Configure BETTER_AUTH_SECRET (32+ characters) and PUBLIC_APP_ORIGIN (origin only)',
+          );
+        if (process.env.NODE_ENV === 'production' && !origin.startsWith('https://'))
+          throw new Error('HTTPS is required');
+        return new RegistrationService(database, secret, origin);
+      },
+    },
+    DatabaseLifecycle,
+  ],
+})
+export class AuthModule {}

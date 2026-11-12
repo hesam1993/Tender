@@ -1,0 +1,42 @@
+{
+  "name": "@tender/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.4.2",
+    "@nestjs/core": "12.4.2",
+    "@nestjs/platform-express": "12.4.2",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/websockets": "12.4.2",
+    "@nestjs/platform-socket.io": "12.4.2",
+    "@nestjs/throttler": "6.7.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "better-auth": "1.7.21",
+    "socket.io": "4.8.4",
+    "helmet": "8.3.0",
+    "class-validator": "0.15.1",
+    "class-transformer": "0.5.1",
+    "dotenv": "18.0.10",
+    "zod": "4.6.7",
+    "nodemailer": "10.5.0",
+    "@aws-sdk/client-s3": "3.1166.0",
+    "@aws-sdk/s3-request-presigner": "3.1166.0",
+    "sharp": "0.35.5",
+    "@tender/database": "workspace:*",
+    "@tender/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "12.0.12",
+    "@types/express": "5.0.6",
+    "@types/nodemailer": "8.0.2"
+  }
+}

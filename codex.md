@@ -21,6 +21,22 @@ The repository contains design exports, a story backlog, and a prepared Next.js/
 
 The user permits automated E2E tests and considers them sufficient for browser-flow validation. Do not test the app directly through manual or ad hoc browser interaction, computer use, or standalone live-browser scripts. Use the committed automated E2E suite for UI behavior, with unit/integration tests and type/lint/build checks for other validation. Do not run design-preview tests.
 
+## Development authentication mail
+
+The user approved printing generated verification links in the worker terminal for local development until SMTP is provisioned. Configure the worker with `NODE_ENV=development` and `AUTH_MAIL_TRANSPORT=console`. This is an explicit development-only exception to redacted authentication logging: output the issued verification link and recipient, never passwords or session credentials. Console mode is rejected in production, test, staging, or an unspecified environment.
+
+Keep the same durable outbox, token, verification requirement, expiry, newest-link-only rule and issuance limits for console and SMTP delivery. Console output is not inbox delivery or automatic verification. No separate numeric-code protocol is introduced. No schema, API, or version-1 job contract changes are needed; preserve the 30-day compatibility window.
+
+SMTP remains the default when the transport is unspecified. Later set `AUTH_MAIL_TRANSPORT=smtp` and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `SMTP_SECURE` for the self-hosted relay. Production mail must not fall back to console when SMTP is misconfigured.
+
+## Validation feedback and resend countdowns
+
+- Invalid fields use additive semantic tokens: `destructive` (`#B42318`), `destructive-foreground` (`#FFFFFF`), and `destructive-surface` (`#FEF3F2`). Red text/borders and a pale red input surface accompany Persian error text and `aria-invalid`; color is not the only signal. Error text contrast is 6.57:1 on white and 6.05:1 on the error surface. Existing brand colors are unchanged.
+- The local canonical design tokens and portable CSS include these states; `scripts/generate-theme.mjs` mirrors their defaults for compatibility with older separately retained design packages. Regenerate application CSS through `pnpm theme:generate` rather than editing generated CSS alone.
+- Signup and standalone verification requests show a ticking Persian countdown after accepted or rate-limited requests and disable repeat requests until it expires. Use elapsed wall time and resynchronize after tab suspension/visibility changes; scope the countdown to the normalized email address. Keep the countdown in memory, without storing passwords or credentials.
+- Accepted `/api/v1/auth/sign-up` and `/api/v1/auth/verification-requests` responses add optional `retryAfter` seconds, including the current address/hourly/IP limit. Old clients ignore the addition; new clients tolerate old responses without it with the approved 60-second fallback. HTTP 429 retains `Retry-After`. No limits, schema, or job payloads changed; preserve 30-day compatibility.
+- The countdown is feedback, not authorization. Server-side limits remain authoritative across devices and reloads. Automated E2E tests cover ticking/reset, normalization, longer hourly waits, invalid styles and correction; do not perform direct/manual browser testing.
+
 ## SOLID and engineering practices
 
 Apply SOLID and established engineering practices to all implementation, review, and refactoring work in this project. Prefer simple designs that satisfy the current stories; avoid speculative layers, unnecessary interfaces, and inheritance added only to demonstrate a principle.

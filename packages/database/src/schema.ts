@@ -1,0 +1,94 @@
+import {
+  pgTable,
+  text,
+  boolean,
+  timestamp,
+  uniqueIndex,
+  index,
+  integer,
+} from 'drizzle-orm/pg-core';
+const dates = () => ({
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export const user = pgTable('auth_user', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  ...dates(),
+});
+export const account = pgTable(
+  'auth_account',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+    scope: text('scope'),
+    password: text('password'),
+    ...dates(),
+  },
+  (t) => [uniqueIndex('auth_account_provider_unique').on(t.providerId, t.accountId)],
+);
+export const session = pgTable('auth_session', {
+  id: text('id').primaryKey(),
+  token: text('token').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  ...dates(),
+});
+export const verification = pgTable('auth_verification', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  ...dates(),
+});
+// Purpose is part of the key: later recovery links cannot replace verification links.
+export const emailLink = pgTable(
+  'auth_email_link',
+  {
+    email: text('email').notNull(),
+    purpose: text('purpose').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('auth_email_link_purpose_unique').on(t.email, t.purpose)],
+);
+export const emailRequest = pgTable(
+  'auth_email_request',
+  {
+    id: text('id').primaryKey(),
+    scope: text('scope').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('auth_email_request_scope_time').on(t.scope, t.createdAt)],
+);
+export const mailOutbox = pgTable('auth_mail_outbox', {
+  id: text('id').primaryKey(),
+  version: integer('version').notNull().default(1),
+  recipient: text('recipient').notNull(),
+  url: text('url'),
+  tokenHash: text('token_hash').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  availableAt: timestamp('available_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  ...dates(),
+});
