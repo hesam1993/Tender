@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authAccepted } from '@tender/contracts';
+import { authAccepted, authAccountAccessGuidance } from '@tender/contracts';
 
 test('Persian signup validates fields, focuses errors and toggles password visibility', async ({
   page,
@@ -11,6 +11,8 @@ test('Persian signup validates fields, focuses errors and toggles password visib
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fa-IR');
   await expect(page.getByRole('heading', { name: 'حساب خودت را بساز' })).toBeVisible();
+  await expect(page.getByText(authAccountAccessGuidance, { exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
   await expect(page.locator('#email-error')).toBeVisible();
   await expect(page.locator('#email')).toHaveCSS('border-color', 'rgb(180, 35, 24)');
@@ -170,4 +172,13 @@ test('resend respects longer server retry times and scopes the countdown to the 
   await page.clock.fastForward(3599000);
   await expect(submit).toBeEnabled();
   await expect(page.getByRole('timer')).toHaveCount(0);
+});
+
+test('welcome links to usable signup and explains unavailable authentication features truthfully', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'ساخت حساب' })).toHaveAttribute('href', '/signup');
+  await expect(page.getByText(authAccountAccessGuidance, { exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
 });

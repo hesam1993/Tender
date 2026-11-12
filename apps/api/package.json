@@ -8,7 +8,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && node --test test/*.test.mjs"
+    "test": "pnpm --filter @tender/worker build && pnpm build && node --test test/*.test.mjs"
   },
   "dependencies": {
     "@nestjs/common": "12.4.2",
