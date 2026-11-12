@@ -1,0 +1,11 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Native build scripts are explicitly reviewed before enabling.
+onlyBuiltDependencies:
+  - '@nestjs/core'
+  - '@swc/core'
+  - 'esbuild'
+  - 'sharp'
+  - 'unrs-resolver'
