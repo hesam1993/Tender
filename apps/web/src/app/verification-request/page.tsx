@@ -1,24 +1,40 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Field, FieldLabel, FieldGroup } from '@/components/ui/field';
+import { Field, FieldLabel, FieldGroup, FieldError } from '@/components/ui/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { authAccepted, authEmailSchema } from '@tender/contracts';
+import { authAccepted, authEmailAcceptedSchema, authEmailSchema } from '@tender/contracts';
+import { useRetryCountdown } from '@/hooks/use-retry-countdown';
+import { retryAfterSeconds } from '@/lib/retry-after';
+import { RetryCountdown } from '@/components/auth/retry-countdown';
 export default function VerificationRequestPage() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
+  const [emailError, setEmailError] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
+  const retry = useRetryCountdown(email.trim().toLowerCase());
+  function validateEmail(value: string) {
+    setEmailError(
+      authEmailSchema.safeParse({ email: value }).success ? '' : 'نشانی ایمیل معتبر وارد کنید.',
+    );
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (busy.current || retry.remaining > 0) return;
     const input = authEmailSchema.safeParse({ email });
     if (!input.success) {
-      setMessage('نشانی ایمیل معتبر وارد کنید.');
+      setEmailError('نشانی ایمیل معتبر وارد کنید.');
+      inputRef.current?.focus();
       return;
     }
+    busy.current = true;
     setPending(true);
+    setEmailError('');
+    setMessage('');
     try {
       const response = await fetch('/api/v1/auth/verification-requests', {
         method: 'POST',
@@ -26,16 +42,24 @@ export default function VerificationRequestPage() {
         body: JSON.stringify(input.data),
         signal: AbortSignal.timeout(20000),
       });
-      if (response.ok) setMessage(authAccepted.message);
-      else if (response.status === 429) {
-        const seconds = Number(response.headers.get('Retry-After'));
-        setMessage(
-          `لطفاً ${Number.isFinite(seconds) && seconds > 0 ? seconds.toLocaleString('fa-IR') : 'چند'} ثانیه بعد دوباره تلاش کنید.`,
+      if (response.ok) {
+        const result = authEmailAcceptedSchema.safeParse(await response.json().catch(() => null));
+        retry.start(
+          retryAfterSeconds(
+            response.headers.get('Retry-After'),
+            result.success ? result.data.retryAfter : undefined,
+          ),
         );
+        setMessage(authAccepted.message);
+      } else if (response.status === 429) {
+        const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
+        retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
+        setMessage('درخواست موقتاً محدود شده است.');
       } else setMessage('درخواست انجام نشد. دوباره تلاش کنید.');
     } catch {
       setMessage('ارتباط برقرار نشد. دوباره تلاش کنید.');
     } finally {
+      busy.current = false;
       setPending(false);
     }
   }
@@ -45,9 +69,10 @@ export default function VerificationRequestPage() {
       <p className="leading-8">فقط جدیدترین پیوند معتبر است. ممکن است ایمیل قدیمی دیرتر برسد.</p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-busy={pending}>
         <FieldGroup>
-          <Field data-disabled={pending}>
+          <Field data-disabled={pending} data-invalid={Boolean(emailError)}>
             <FieldLabel htmlFor="email">ایمیل</FieldLabel>
             <Input
+              ref={inputRef}
               id="email"
               name="email"
               type="email"
@@ -56,13 +81,23 @@ export default function VerificationRequestPage() {
               inputMode="email"
               required
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (emailError) validateEmail(event.target.value);
+              }}
+              onBlur={(event) => validateEmail(event.target.value)}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? 'email-error' : undefined}
               disabled={pending}
             />
+            {emailError ? <FieldError id="email-error">{emailError}</FieldError> : null}
           </Field>
-          <Button disabled={pending}>{pending ? 'در حال ارسال…' : 'درخواست ایمیل تازه'}</Button>
+          <Button disabled={pending || retry.remaining > 0}>
+            {pending ? 'در حال ارسال…' : 'درخواست ایمیل تازه'}
+          </Button>
         </FieldGroup>
       </form>
+      <RetryCountdown seconds={retry.remaining} />
       <div role="status">
         {message ? (
           <Alert role="presentation">

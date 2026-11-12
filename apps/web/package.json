@@ -9,7 +9,8 @@
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "build:webpack": "next build --webpack",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-direction": "1.2.0",

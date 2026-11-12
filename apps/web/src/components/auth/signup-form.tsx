@@ -2,7 +2,15 @@
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
-import { authAccepted, passwordRequirements, signupSchema } from '@tender/contracts';
+import {
+  authAccepted,
+  authEmailAcceptedSchema,
+  passwordRequirements,
+  signupSchema,
+} from '@tender/contracts';
+import { useRetryCountdown } from '@/hooks/use-retry-countdown';
+import { retryAfterSeconds } from '@/lib/retry-after';
+import { RetryCountdown } from './retry-countdown';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel, FieldDescription, FieldError, FieldGroup } from '@/components/ui/field';
@@ -24,6 +32,16 @@ export function SignupForm() {
   const password = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
+  const retry = useRetryCountdown(email.trim().toLowerCase());
+  function validateField(field: 'email' | 'password', value: string) {
+    const valid = signupSchema.shape[field].safeParse(value).success;
+    setFields((current) => {
+      const next = { ...current };
+      if (valid) delete next[field];
+      else next[field] = field === 'email' ? 'نشانی ایمیل معتبر وارد کنید.' : passwordRequirements;
+      return next;
+    });
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy.current) return;
@@ -41,7 +59,7 @@ export function SignupForm() {
     await request('/api/v1/auth/sign-up', parsed.data);
   }
   async function request(path: string, body: object) {
-    if (busy.current) return;
+    if (busy.current || retry.remaining > 0) return;
     busy.current = true;
     setPending(true);
     setFields({});
@@ -55,13 +73,19 @@ export function SignupForm() {
         signal: AbortSignal.timeout(20000),
       });
       if (response.ok) {
+        const result = authEmailAcceptedSchema.safeParse(await response.json().catch(() => null));
+        retry.start(
+          retryAfterSeconds(
+            response.headers.get('Retry-After'),
+            result.success ? result.data.retryAfter : undefined,
+          ),
+        );
         setAccepted(true);
         setMessage(authAccepted.message);
       } else if (response.status === 429) {
-        const seconds = Number(response.headers.get('Retry-After'));
-        setMessage(
-          `لطفاً ${Number.isFinite(seconds) && seconds > 0 ? seconds.toLocaleString('fa-IR') : 'چند'} ثانیه بعد دوباره تلاش کنید.`,
-        );
+        const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
+        retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
+        setMessage('درخواست موقتاً محدود شده است.');
       } else setMessage('درخواست انجام نشد. ایمیل شما حفظ شده است؛ دوباره تلاش کنید.');
     } catch {
       setMessage('ارتباط برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.');
@@ -94,7 +118,11 @@ export function SignupForm() {
                 inputMode="email"
                 required
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (fields.email) validateField('email', event.target.value);
+                }}
+                onBlur={(event) => validateField('email', event.target.value)}
                 aria-invalid={Boolean(fields.email)}
                 aria-describedby={fields.email ? 'email-error' : undefined}
                 disabled={pending}
@@ -111,6 +139,10 @@ export function SignupForm() {
                   name="password"
                   type={visible ? 'text' : 'password'}
                   dir="ltr"
+                  onBlur={(event) => validateField('password', event.target.value)}
+                  onChange={(event) => {
+                    if (fields.password) validateField('password', event.target.value);
+                  }}
                   autoComplete="new-password"
                   required
                   aria-invalid={Boolean(fields.password)}
@@ -134,7 +166,7 @@ export function SignupForm() {
                 <FieldError id="password-error">{fields.password}</FieldError>
               ) : null}
             </Field>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || retry.remaining > 0}>
               {pending ? 'در حال ارسال…' : 'ساخت حساب'}
             </Button>
           </FieldGroup>
@@ -147,7 +179,7 @@ export function SignupForm() {
           </p>
           <Button
             type="button"
-            disabled={pending}
+            disabled={pending || retry.remaining > 0}
             onClick={() => void request('/api/v1/auth/verification-requests', { email })}
           >
             {pending ? 'در حال ارسال…' : 'درخواست دوبارهٔ ایمیل تأیید'}
@@ -165,6 +197,7 @@ export function SignupForm() {
           </Button>
         </div>
       )}
+      <RetryCountdown seconds={retry.remaining} />
       <div role="status" aria-live="polite">
         {message ? (
           <Alert role="presentation">

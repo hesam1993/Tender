@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { passwordSchema, signupSchema, authAccepted } from '@tender/contracts';
+import {
+  passwordSchema,
+  signupSchema,
+  authAccepted,
+  authEmailAcceptedSchema,
+} from '@tender/contracts';
 import { hashPassword, verifyPassword } from 'better-auth/crypto';
 import { AuthController } from '../dist/auth/auth.controller.js';
 import { AuthRateLimit, RegistrationService } from '../dist/auth/registration.service.js';
@@ -121,4 +126,16 @@ test('transport returns generic public result and authoritative retry time', asy
   assert.equal(retry.code, 429);
   assert.equal(retry.headers['Retry-After'], '53');
   assert.equal(JSON.stringify(retry.data).includes('exists'), false);
+});
+
+test('v1 accepted responses support old clients and additive retry metadata', () => {
+  assert.equal(authEmailAcceptedSchema.safeParse(authAccepted).success, true);
+  assert.equal(
+    authEmailAcceptedSchema.parse({ ...authAccepted, retryAfter: 3600 }).retryAfter,
+    3600,
+  );
+  assert.equal(
+    authEmailAcceptedSchema.safeParse({ ...authAccepted, retryAfter: -1 }).success,
+    false,
+  );
 });

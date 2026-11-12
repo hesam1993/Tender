@@ -38,7 +38,8 @@ test(
       await t.test(
         'registration commits unverified account + credential + link + durable mail, no session',
         async () => {
-          await signup('Player@example.com');
+          const accepted = await signup('Player@example.com');
+          assert.equal(accepted.retryAfter, 60);
           const user = (await query('SELECT * FROM auth_user')).rows[0];
           assert.equal(user.email, 'player@example.com');
           assert.equal(user.email_verified, false);
@@ -88,7 +89,8 @@ test(
           for (const email of ['unknown@example.com', 'player@example.com']) {
             await query('DELETE FROM auth_email_request WHERE scope = $1', [`verify:${email}`]);
             for (let i = 0; i < 3; i++) {
-              await service.submit({ email }, '127.0.0.2', true);
+              const accepted = await service.submit({ email }, '127.0.0.2', true);
+              assert.ok(i < 2 ? accepted.retryAfter <= 60 : accepted.retryAfter > 3500);
               await age(email);
             }
             await assert.rejects(
@@ -159,6 +161,17 @@ test(
           );
         },
       );
+      await t.test('accepted last IP request reports the shared hourly retry time', async () => {
+        await query(
+          "INSERT INTO auth_email_request (id, scope) SELECT 'last-ip-' || i::text, 'ip:192.0.2.200' FROM generate_series(1,99) i",
+        );
+        const accepted = await service.submit(
+          { email: 'last-ip@example.test' },
+          '192.0.2.200',
+          true,
+        );
+        assert.ok(accepted.retryAfter > 3500);
+      });
     } finally {
       await database.close();
       await admin.pool.query(`DROP SCHEMA ${schema} CASCADE`);

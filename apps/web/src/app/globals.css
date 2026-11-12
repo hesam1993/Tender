@@ -14,6 +14,9 @@
   --border: #DCE3DD;
   --input: #65736B;
   --ring: #235B43;
+  --destructive: #B42318;
+  --destructive-foreground: #FFFFFF;
+  --destructive-surface: #FEF3F2;
   --popover: #FFFFFF;
   --popover-foreground: #163D30;
   --card: #FFFFFF;
@@ -34,6 +37,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-surface: var(--destructive-surface);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-card: var(--card);

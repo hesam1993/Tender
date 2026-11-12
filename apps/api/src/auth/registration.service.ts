@@ -24,11 +24,11 @@ export class RegistrationService {
       await client.query('BEGIN');
       // Lock IP then address consistently across all instances/purposes; no in-memory counters.
       await this.lock(client, `ip:${ip}`);
-      await this.admit(client, `ip:${ip}`, 100, 0);
+      const ipRetryAfter = await this.admit(client, `ip:${ip}`, 100, 0);
       await client.query('COMMIT');
       await client.query('BEGIN');
       await this.lock(client, `email:${data.email}`);
-      await this.admit(client, `verify:${data.email}`, 3, 60);
+      const addressRetryAfter = await this.admit(client, `verify:${data.email}`, 3, 60);
       if (!resend && 'password' in data && typeof data.password === 'string') {
         const auth = registrationAuth(client, this.secret, this.publicOrigin);
         // Internal empty name satisfies the library; EP-02 owns the actual display name.
@@ -43,7 +43,7 @@ export class RegistrationService {
       const user = result.rows[0];
       if (user && !user.email_verified) await this.issue(client, data.email, user.id);
       await client.query('COMMIT');
-      return authAccepted;
+      return { ...authAccepted, retryAfter: Math.max(ipRetryAfter, addressRetryAfter) };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -54,7 +54,7 @@ export class RegistrationService {
   private async lock(client: PoolClient, key: string) {
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
   }
-  private async admit(client: PoolClient, scope: string, limit: number, cooldown: number) {
+  private async retryAfter(client: PoolClient, scope: string, limit: number, cooldown: number) {
     const result = await client.query<{ retry: number }>(
       `
       SELECT GREATEST(
@@ -63,12 +63,17 @@ export class RegistrationService {
       ) AS retry FROM auth_email_request WHERE scope = $1 AND created_at > clock_timestamp() - interval '1 hour'`,
       [scope, limit, cooldown],
     );
-    const retry = Math.ceil(Number(result.rows[0]?.retry ?? 0));
+    return Math.ceil(Number(result.rows[0]?.retry ?? 0));
+  }
+  private async admit(client: PoolClient, scope: string, limit: number, cooldown: number) {
+    const retry = await this.retryAfter(client, scope, limit, cooldown);
     if (retry > 0) throw new AuthRateLimit(retry);
     await client.query(
       'INSERT INTO auth_email_request (id, scope, created_at) VALUES ($1, $2, clock_timestamp())',
       [randomUUID(), scope],
     );
+    // Report next eligibility on accepted requests too, including the hourly cap.
+    return this.retryAfter(client, scope, limit, cooldown);
   }
   private async issue(client: PoolClient, email: string, userId: string) {
     const token = randomBytes(32).toString('base64url');

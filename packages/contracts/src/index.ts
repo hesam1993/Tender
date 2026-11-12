@@ -30,3 +30,10 @@ export const authAccepted = {
   message:
     'اگر این نشانی واجد شرایط باشد، ایمیل تأیید ارسال می‌شود. صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. می‌توانید وارد شوید یا دوباره درخواست تأیید بدهید.',
 } as const;
+
+// Additive metadata; optional while older v1 servers/clients remain supported.
+export const authEmailAcceptedSchema = z.object({
+  status: z.literal('accepted'),
+  message: z.string(),
+  retryAfter: z.number().int().nonnegative().optional(),
+});
