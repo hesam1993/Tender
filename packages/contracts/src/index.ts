@@ -25,10 +25,13 @@ export const signupSchema = z
   })
   .strict();
 export const authEmailSchema = signupSchema.pick({ email: true });
+export const authAccountAccessGuidance =
+  'ورود به حساب و بازیابی رمز عبور هنوز در دسترس نیستند. برای تکمیل تأیید ایمیل می‌توانید پیوند تازه درخواست کنید.';
+
 export const authAccepted = {
   status: 'accepted',
   message:
-    'اگر این نشانی واجد شرایط باشد، ایمیل تأیید ارسال می‌شود. صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. می‌توانید وارد شوید یا دوباره درخواست تأیید بدهید.',
+    'اگر این نشانی واجد شرایط باشد، ایمیل تأیید ارسال می‌شود. صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. می‌توانید دوباره درخواست تأیید بدهید. ورود به حساب و بازیابی رمز عبور هنوز در دسترس نیستند.',
 } as const;
 
 // Additive metadata; optional while older v1 servers/clients remain supported.
