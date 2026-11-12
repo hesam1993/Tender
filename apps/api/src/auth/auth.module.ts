@@ -1,6 +1,7 @@
 import { Module, Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { createDatabase } from '@tender/database';
 import { AuthController } from './auth.controller.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import { RegistrationService } from './registration.service.js';
 const DATABASE = Symbol('auth-database');
 @Injectable()
@@ -34,6 +35,12 @@ class DatabaseLifecycle implements OnApplicationShutdown {
           throw new Error('HTTPS is required');
         return new RegistrationService(database, secret, origin);
       },
+    },
+    {
+      provide: EmailVerificationService,
+      inject: [DATABASE],
+      useFactory: (database: ReturnType<typeof createDatabase>) =>
+        new EmailVerificationService(database),
     },
     DatabaseLifecycle,
   ],

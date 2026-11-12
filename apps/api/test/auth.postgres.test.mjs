@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { createDatabase } from '@tender/database';
 import { verifyPassword } from 'better-auth/crypto';
+import { EmailVerificationService } from '../dist/auth/email-verification.service.js';
 import { RegistrationService, AuthRateLimit } from '../dist/auth/registration.service.js';
 
 // Explicit opt-in. Never migrate or clear the developer/production database implicitly.
@@ -22,6 +23,7 @@ test(
       'test-secret-with-at-least-32-characters',
       'https://tender.test',
     );
+    const verifier = new EmailVerificationService(database);
     const signup = (email, ip = '127.0.0.1') => service.submit({ email, password: 'Abcdef1!' }, ip);
     const query = (sql, params) => database.pool.query(sql, params);
     const age = (email) =>
@@ -74,9 +76,9 @@ test(
             await query('SELECT url FROM auth_mail_outbox ORDER BY created_at DESC LIMIT 1')
           ).rows[0].url;
           await assert.rejects(signup('player@example.com'), AuthRateLimit);
-          assert.equal(await service.verify(new URL(first).hash.slice(1)), false);
-          assert.equal(await service.verify(new URL(second).hash.slice(1)), true);
-          assert.equal(await service.verify(new URL(second).hash.slice(1)), false);
+          assert.equal(await verifier.verify(new URL(first).hash.slice(1)), false);
+          assert.equal(await verifier.verify(new URL(second).hash.slice(1)), true);
+          assert.equal(await verifier.verify(new URL(second).hash.slice(1)), false);
           assert.equal(
             (await query('SELECT email_verified FROM auth_user')).rows[0].email_verified,
             true,
@@ -147,7 +149,7 @@ test(
         await query(
           "UPDATE auth_email_link SET expires_at = clock_timestamp() - interval '1 second' WHERE email='rollback@example.com'",
         );
-        assert.equal(await service.verify(new URL(mail.url).hash.slice(1)), false);
+        assert.equal(await verifier.verify(new URL(mail.url).hash.slice(1)), false);
       });
       await t.test(
         'IP admission counts unknown requests and does not trust a caller header',

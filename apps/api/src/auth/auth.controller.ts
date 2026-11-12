@@ -1,11 +1,16 @@
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { emailVerificationRequestSchema } from '@tender/contracts';
+import { EmailVerificationService } from './email-verification.service.js';
 import { RegistrationService, AuthRateLimit } from './registration.service.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(@Inject(RegistrationService) private readonly registration: RegistrationService) {}
+  constructor(
+    @Inject(RegistrationService) private readonly registration: RegistrationService,
+    @Inject(EmailVerificationService) private readonly verification: EmailVerificationService,
+  ) {}
   private async respond(req: Request, res: Response, action: () => Promise<unknown>) {
     res.setHeader('Cache-Control', 'no-store');
     // Same-origin JSON requests only. Proxy trust is limited centrally to explicitly configured proxy IPs.
@@ -47,10 +52,11 @@ export class AuthController {
   @Post('verify-email')
   @HttpCode(202)
   verify(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
-    return this.respond(req, res, async () => ({
-      verified: await this.registration.verify(
-        typeof body === 'object' && body !== null && 'token' in body ? body.token : undefined,
-      ),
-    }));
+    return this.respond(req, res, async () => {
+      const parsed = emailVerificationRequestSchema.safeParse(body);
+      return {
+        verified: await this.verification.verify(parsed.success ? parsed.data.token : undefined),
+      };
+    });
   }
 }
