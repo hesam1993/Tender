@@ -1,54 +1,84 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { emailVerificationResultSchema, emailVerificationTokenSchema } from '@tender/contracts';
 import { Button } from '@/components/ui/button';
+
+type VerificationState = 'ready' | 'pending' | 'verified' | 'invalid' | 'unavailable';
+const messages: Record<VerificationState, string> = {
+  ready: 'برای تأیید نشانی ایمیل، ادامه را بزنید.',
+  pending: 'در حال بررسی پیوند تأیید…',
+  verified: 'ایمیل تأیید شد. ورود به حساب هنوز در دسترس نیست.',
+  invalid:
+    'این پیوند معتبر نیست، منقضی شده، استفاده شده یا با پیوند تازه جایگزین شده است. می‌توانید ایمیل تازه درخواست کنید. اگر ایمیل شما قبلاً تأیید شده است، نیاز به تأیید دوباره نیست. ورود به حساب هنوز در دسترس نیست.',
+  unavailable: 'ارتباط برقرار نشد. تأیید ایمیل انجام‌شده فرض نمی‌شود؛ دوباره تلاش کنید.',
+};
+
 export default function VerifyEmailPage() {
-  const [message, setMessage] = useState('برای تأیید نشانی ایمیل، ادامه را بزنید.');
-  const [pending, setPending] = useState(false);
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<VerificationState>('ready');
+  const busy = useRef(false);
+  const pending = state === 'pending';
+  const done = state === 'verified' || state === 'invalid';
+  function finish(result: 'verified' | 'invalid') {
+    // Clear bearer material only after a definitive result; preserve it on failure.
+    window.history.replaceState(null, '', '/verify-email');
+    setState(result);
+  }
   async function verify() {
-    if (pending) return;
-    setPending(true);
+    if (busy.current || done) return;
+    const token = emailVerificationTokenSchema.safeParse(window.location.hash.slice(1));
+    if (!token.success) {
+      finish('invalid');
+      return;
+    }
+    busy.current = true;
+    setState('pending');
     try {
-      const token = window.location.hash.slice(1);
       const response = await fetch('/api/v1/auth/verify-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ token: token.data }),
+        cache: 'no-store',
         signal: AbortSignal.timeout(20000),
       });
-      if (!response.ok) throw new Error('request failed');
-      const result = (await response.json()) as { verified: boolean };
-      window.history.replaceState(null, '', '/verify-email');
-      setDone(true);
-      setMessage(
-        result.verified
-          ? 'ایمیل تأیید شد. برای ادامه وارد شوید.'
-          : 'این پیوند معتبر نیست، استفاده شده یا با پیوند تازه جایگزین شده است. دوباره درخواست تأیید بدهید.',
-      );
+      if (!response.ok) throw new Error('Verification request unavailable');
+      const result = emailVerificationResultSchema.safeParse(await response.json());
+      if (!result.success) throw new Error('Invalid verification response');
+      finish(result.data.verified ? 'verified' : 'invalid');
     } catch {
-      setMessage('ارتباط برقرار نشد. دوباره تلاش کنید.');
+      setState('unavailable');
     } finally {
-      setPending(false);
+      busy.current = false;
     }
   }
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12">
+    <main
+      className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12"
+      aria-busy={pending}
+    >
       <h1 className="text-3xl font-semibold">تأیید ایمیل</h1>
-      <p role="status" className="leading-8">
-        {message}
+      <p role="status" aria-live="polite" className="leading-8">
+        {messages[state]}
       </p>
       {!done ? (
-        <Button onClick={() => void verify()} disabled={pending}>
-          {pending ? 'در حال بررسی…' : 'ادامه و تأیید ایمیل'}
+        <Button type="button" onClick={() => void verify()} disabled={pending}>
+          {pending
+            ? 'در حال بررسی…'
+            : state === 'unavailable'
+              ? 'تلاش دوباره برای تأیید'
+              : 'ادامه و تأیید ایمیل'}
         </Button>
       ) : null}
-      <Link href="/verification-request" className="py-3 underline">
-        درخواست ایمیل تازه
-      </Link>
-      <Link href="/signin" className="py-3 underline">
-        ورود
-      </Link>
+      {state !== 'verified' ? (
+        <>
+          <Button asChild variant="outline">
+            <Link href="/verification-request">درخواست ایمیل تازه</Link>
+          </Button>
+        </>
+      ) : null}
+      <Button asChild variant="ghost">
+        <Link href="/">بازگشت به صفحهٔ آغاز</Link>
+      </Button>
     </main>
   );
 }

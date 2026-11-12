@@ -40,3 +40,8 @@ export const authEmailAcceptedSchema = z.object({
   message: z.string(),
   retryAfter: z.number().int().nonnegative().optional(),
 });
+
+export const emailVerificationTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+// Unknown additions are ignored for v1 forward/backward compatibility.
+export const emailVerificationRequestSchema = z.object({ token: emailVerificationTokenSchema });
+export const emailVerificationResultSchema = z.object({ verified: z.boolean() });

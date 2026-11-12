@@ -1,14 +1,15 @@
-import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createDatabase, type PoolClient } from '@tender/database';
 import { authAccepted, signupSchema, authEmailSchema } from '@tender/contracts';
 import { registrationAuth } from './better-auth.js';
+import { digestEmailLinkToken } from './email-link-token.js';
+import { lockAuthEmail } from './auth-locks.js';
 
 export class AuthRateLimit extends Error {
   constructor(readonly retryAfter: number) {
     super('auth request limited');
   }
 }
-export const tokenDigest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export class RegistrationService {
   constructor(
@@ -27,7 +28,7 @@ export class RegistrationService {
       const ipRetryAfter = await this.admit(client, `ip:${ip}`, 100, 0);
       await client.query('COMMIT');
       await client.query('BEGIN');
-      await this.lock(client, `email:${data.email}`);
+      await lockAuthEmail(client, data.email);
       const addressRetryAfter = await this.admit(client, `verify:${data.email}`, 3, 60);
       if (!resend && 'password' in data && typeof data.password === 'string') {
         const auth = registrationAuth(client, this.secret, this.publicOrigin);
@@ -77,7 +78,7 @@ export class RegistrationService {
   }
   private async issue(client: PoolClient, email: string, userId: string) {
     const token = randomBytes(32).toString('base64url');
-    const digest = tokenDigest(token);
+    const digest = digestEmailLinkToken(token);
     const url = new URL('/verify-email', this.publicOrigin);
     // Fragment avoids tokens in proxy access logs; UI sends it in a POST body.
     url.hash = token;
@@ -92,40 +93,5 @@ export class RegistrationService {
       VALUES ($1, $2, $3, $4, clock_timestamp() + interval '24 hours')`,
       [randomUUID(), email, url.toString(), digest],
     );
-  }
-  async verify(token: unknown) {
-    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return false;
-    const client = await this.database.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const link = await client.query<{ email: string }>(
-        'SELECT email FROM auth_email_link WHERE token_hash = $1',
-        [tokenDigest(token)],
-      );
-      if (!link.rows[0]) {
-        await client.query('ROLLBACK');
-        return false;
-      }
-      await this.lock(client, `email:${link.rows[0].email}`);
-      const consumed = await client.query<{ user_id: string }>(
-        `DELETE FROM auth_email_link WHERE token_hash = $1 AND purpose = 'verification' AND expires_at > clock_timestamp() RETURNING user_id`,
-        [tokenDigest(token)],
-      );
-      if (!consumed.rows[0]) {
-        await client.query('ROLLBACK');
-        return false;
-      }
-      await client.query(
-        'UPDATE auth_user SET email_verified = true, updated_at = clock_timestamp() WHERE id = $1',
-        [consumed.rows[0].user_id],
-      );
-      await client.query('COMMIT');
-      return true;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
   }
 }
