@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import {
   authAccepted,
+  authAccountAccessGuidance,
   authEmailAcceptedSchema,
   passwordRequirements,
   signupSchema,
@@ -208,12 +209,7 @@ export function SignupForm() {
       <Button asChild variant="link" className="self-start">
         <Link href="/verification-request">درخواست ایمیل تأیید</Link>
       </Button>
-      <p className="text-sm leading-7">
-        حساب دارید؟{' '}
-        <Link className="underline underline-offset-4" href="/signin">
-          وارد شوید
-        </Link>
-      </p>
+      <p className="text-sm leading-7 text-muted-foreground">{authAccountAccessGuidance}</p>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { authAccountAccessGuidance } from '@tender/contracts';
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12">
@@ -11,9 +12,7 @@ export default function HomePage() {
       >
         ساخت حساب
       </Link>
-      <Link href="/signin" className="py-3 text-center underline">
-        ورود
-      </Link>
+      <p className="text-sm leading-7 text-muted-foreground">{authAccountAccessGuidance}</p>
     </main>
   );
 }
