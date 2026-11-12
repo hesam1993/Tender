@@ -1,0 +1,23 @@
+node_modules/
+.pnpm-store/
+.npm-cache/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+.pnpm-cache/
+.pnpm-state/
+out/
+build/
+*.log
+next-env.d.ts
+
+# Local reference artifacts (kept on disk, excluded from version control).
+/designs/
+/docs/
+/wireframes/
+/HANDOFF.md
