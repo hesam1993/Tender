@@ -21,6 +21,14 @@ The repository contains design exports, a story backlog, and a prepared Next.js/
 
 The user permits automated E2E tests and considers them sufficient for browser-flow validation. Do not test the app directly through manual or ad hoc browser interaction, computer use, or standalone live-browser scripts. Use the committed automated E2E suite for UI behavior, with unit/integration tests and type/lint/build checks for other validation. Do not run design-preview tests.
 
+## Development authentication mail
+
+The user approved printing generated verification links in the worker terminal for local development until SMTP is provisioned. Configure the worker with `NODE_ENV=development` and `AUTH_MAIL_TRANSPORT=console`. This is an explicit development-only exception to redacted authentication logging: output the issued verification link and recipient, never passwords or session credentials. Console mode is rejected in production, test, staging, or an unspecified environment.
+
+Keep the same durable outbox, token, verification requirement, expiry, newest-link-only rule and issuance limits for console and SMTP delivery. Console output is not inbox delivery or automatic verification. No separate numeric-code protocol is introduced. No schema, API, or version-1 job contract changes are needed; preserve the 30-day compatibility window.
+
+SMTP remains the default when the transport is unspecified. Later set `AUTH_MAIL_TRANSPORT=smtp` and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `SMTP_SECURE` for the self-hosted relay. Production mail must not fall back to console when SMTP is misconfigured.
+
 ## SOLID and engineering practices
 
 Apply SOLID and established engineering practices to all implementation, review, and refactoring work in this project. Prefer simple designs that satisfy the current stories; avoid speculative layers, unnecessary interfaces, and inheritance added only to demonstrate a principle.

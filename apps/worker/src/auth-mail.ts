@@ -1,10 +1,10 @@
 import { createDatabase } from '@tender/database';
-import type { Transporter } from 'nodemailer';
+import type { AuthMailTransport } from './auth-mail-transport.js';
 
 // Version 1 outbox payload remains supported for at least the 30-day client/rollback window.
 export async function deliverAuthMail(
   database: ReturnType<typeof createDatabase>,
-  transport: Pick<Transporter, 'sendMail'>,
+  transport: Pick<AuthMailTransport, 'sendMail'>,
   from: string,
 ) {
   const client = await database.pool.connect();
