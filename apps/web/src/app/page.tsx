@@ -13,6 +13,9 @@ export default function HomePage() {
         {messages.signup}
       </Link>
       <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
+      <Link href="/password/reset" className="py-3 underline">
+        {messages.requestRecovery}
+      </Link>
       <Link href="/signin" className="py-3 underline">
         {messages.signin}
       </Link>

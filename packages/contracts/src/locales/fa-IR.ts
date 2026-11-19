@@ -1,5 +1,7 @@
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const authMessages = {
+  passwordRecoveryAccepted:
+    'اگر حسابی با این نشانی واجد شرایط باشد، راهنمای بازیابی ارسال می‌شود. صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. درخواست یا باز کردن ایمیل، رمز عبور را تغییر نمی‌دهد.',
   passwordRequirements:
     '۸ تا ۱۶ نویسه، دست‌کم یک حرف بزرگ انگلیسی، یک رقم انگلیسی و یک نماد؛ فقط نویسه‌های انگلیسی بدون فاصله.',
   invalidEmail: 'نشانی ایمیل معتبر وارد کنید.',

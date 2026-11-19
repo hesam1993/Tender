@@ -33,6 +33,11 @@ export const authAccepted = {
   message: authMessages.accepted,
 } as const;
 
+export const passwordRecoveryAccepted = {
+  status: 'accepted',
+  message: authMessages.passwordRecoveryAccepted,
+} as const;
+
 // Additive metadata; optional while older v1 servers/clients remain supported.
 export const authEmailAcceptedSchema = z.object({
   status: z.literal('accepted'),

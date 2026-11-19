@@ -180,7 +180,9 @@ export function SigninForm() {
           <Link href="/verification-request">{messages.requestVerification}</Link>
         </Button>
       ) : null}
-      <p className="text-sm leading-7 text-muted-foreground">{messages.recoveryUnavailable}</p>
+      <Button asChild variant="link">
+        <Link href="/password/reset">{messages.requestRecovery}</Link>
+      </Button>
       <Button asChild variant="link">
         <Link href="/signup">{messages.signup}</Link>
       </Button>
