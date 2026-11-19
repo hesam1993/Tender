@@ -13,9 +13,21 @@ export default defineConfig({
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
   ],
-  webServer: {
-    command: 'pnpm dev',
-    url: 'http://127.0.0.1:3000',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    ...(process.env.TEST_DATABASE_URL
+      ? [
+          {
+            command: 'exec node ../api/test/browser-session.fixture.mjs',
+            gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10000 },
+            url: 'http://127.0.0.1:3001/api/v1/health/live',
+            reuseExistingServer: false,
+          },
+        ]
+      : []),
+    {
+      command: 'pnpm dev',
+      url: 'http://127.0.0.1:3000',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

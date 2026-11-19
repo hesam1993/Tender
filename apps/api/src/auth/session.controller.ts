@@ -1,0 +1,74 @@
+import { Body, Controller, Get, Inject, Post, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { messages } from '../locales/fa-IR.js';
+import { SignInService } from './sign-in.service.js';
+import { SessionService, SessionUnauthorized } from './session.service.js';
+import { AuthRateLimit } from './registration.service.js';
+
+@Controller('auth')
+export class SessionController {
+  constructor(
+    @Inject(SignInService) private readonly signIn: SignInService,
+    @Inject(SessionService) private readonly sessions: SessionService,
+  ) {}
+  private headers(req: Request) {
+    return new Headers({ cookie: req.headers.cookie ?? '' });
+  }
+  private async respond(res: Response, action: () => Promise<unknown>) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Cookie');
+    try {
+      return await action();
+    } catch (error) {
+      if (error instanceof SessionUnauthorized)
+        return res.status(401).json({ message: messages.sessionRequired });
+      if (error instanceof AuthRateLimit) {
+        res.setHeader('Retry-After', String(error.retryAfter));
+        return res.status(429).json({ message: messages.retryLater, retryAfter: error.retryAfter });
+      }
+      console.error('Session operation failed. Check database/service availability.');
+      return res.status(503).json({ message: messages.connectionFailed });
+    }
+  }
+  private allowed(req: Request, res: Response) {
+    if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('application/json')) {
+      res.status(403).json({ message: messages.forbidden });
+      return false;
+    }
+    return true;
+  }
+  @Post('sign-in')
+  signin(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (!this.allowed(req, res)) return;
+      const result = await this.signIn.submit(
+        body,
+        req.ip ?? req.socket.remoteAddress ?? 'unknown',
+        req.headers['user-agent'],
+      );
+      if (result.status === 'invalid')
+        return res.status(401).json({ message: messages.invalidCredentials });
+      if (result.cookies.length) res.setHeader('Set-Cookie', result.cookies);
+      return res.status(200).json({
+        status: result.status,
+        destination: result.status === 'signed-in' ? result.destination : '/verification-request',
+      });
+    });
+  }
+  @Get('current-session')
+  current(@Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      const result = await this.sessions.withCurrent(this.headers(req));
+      return res.status(200).json(result.data);
+    });
+  }
+  @Post('session-activity')
+  activity(@Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (!this.allowed(req, res)) return;
+      const result = await this.sessions.withCurrent(this.headers(req), true);
+      if (result.cookies.length) res.setHeader('Set-Cookie', result.cookies);
+      return res.status(200).json(result.data);
+    });
+  }
+}

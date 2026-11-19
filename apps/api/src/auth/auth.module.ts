@@ -3,6 +3,9 @@ import { createDatabase } from '@tender/database';
 import { AuthController } from './auth.controller.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { RegistrationService } from './registration.service.js';
+import { SignInService } from './sign-in.service.js';
+import { SessionService } from './session.service.js';
+import { SessionController } from './session.controller.js';
 const DATABASE = Symbol('auth-database');
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
@@ -12,7 +15,8 @@ class DatabaseLifecycle implements OnApplicationShutdown {
   }
 }
 @Module({
-  controllers: [AuthController],
+  controllers: [AuthController, SessionController],
+  exports: [SessionService],
   providers: [
     {
       provide: DATABASE,
@@ -43,6 +47,12 @@ class DatabaseLifecycle implements OnApplicationShutdown {
         new EmailVerificationService(database),
     },
     DatabaseLifecycle,
+    ...[SignInService, SessionService].map((service) => ({
+      provide: service,
+      inject: [DATABASE, RegistrationService],
+      useFactory: (database: ReturnType<typeof createDatabase>) =>
+        new service(database, process.env.BETTER_AUTH_SECRET!, process.env.PUBLIC_APP_ORIGIN!),
+    })),
   ],
 })
 export class AuthModule {}

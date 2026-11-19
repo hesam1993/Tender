@@ -44,3 +44,42 @@ export const emailVerificationTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}
 // Unknown additions are ignored for v1 forward/backward compatibility.
 export const emailVerificationRequestSchema = z.object({ token: emailVerificationTokenSchema });
 export const emailVerificationResultSchema = z.object({ verified: z.boolean() });
+
+export const signInSchema = signupSchema.extend({
+  password: z.string().max(1024),
+  returnTo: z.string().max(2048).optional(),
+});
+// Only delivered, account-safe destinations are allowed. Consumers extend this list when delivered.
+export function allowedReturnTarget(value: unknown, origin?: string): '/account' {
+  if (typeof value !== 'string' || !origin) return '/account';
+  try {
+    const target = new URL(value, origin);
+    if (target.origin !== origin || target.pathname !== '/account' || target.search || target.hash)
+      return '/account';
+  } catch {
+    /* Fall back to the real account surface. */
+  }
+  return '/account';
+}
+export const currentAccountSchema = z.object({
+  user: z.object({
+    id: z.string(),
+    email: z.string(),
+    emailVerified: z.literal(true),
+    status: z.literal('active'),
+  }),
+  session: z.object({ id: z.string(), expiresAt: z.string(), renewedAt: z.string() }),
+  start: z.object({
+    destination: z.literal('/account'),
+    onboardingAvailable: z.literal(false),
+    discoveryAvailable: z.literal(false),
+  }),
+});
+export type CurrentAccount = z.infer<typeof currentAccountSchema>;
+export const signInResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('signed-in'), destination: z.literal('/account') }),
+  z.object({
+    status: z.literal('verification-required'),
+    destination: z.literal('/verification-request'),
+  }),
+]);

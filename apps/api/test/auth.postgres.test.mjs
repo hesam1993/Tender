@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { randomUUID } from 'node:crypto';
 import { createDatabase } from '@tender/database';
 import { verifyPassword } from 'better-auth/crypto';
@@ -32,11 +32,7 @@ test(
         [`verify:${email}`],
       );
     try {
-      const sql = await readFile(
-        new URL('../../../packages/database/migrations/0000_rainy_psynapse.sql', import.meta.url),
-        'utf8',
-      );
-      await query(sql.replaceAll('"public".', `"${schema}".`));
+      await migrateTestSchema(database, schema);
       await t.test(
         'registration commits unverified account + credential + link + durable mail, no session',
         async () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createDatabase } from '@tender/database';
 import { deliverAuthMail } from '../dist/auth-mail.js';
 
@@ -16,11 +16,7 @@ test(
     url.searchParams.set('options', `-csearch_path=${schema}`);
     const database = createDatabase(url.toString());
     try {
-      const sql = await readFile(
-        new URL('../../../packages/database/migrations/0000_rainy_psynapse.sql', import.meta.url),
-        'utf8',
-      );
-      await database.pool.query(sql.replaceAll('"public".', `"${schema}".`));
+      await migrateTestSchema(database, schema);
       await database.pool
         .query(`INSERT INTO auth_user (id, name, email) VALUES ('user', '', 'player@example.com');
       INSERT INTO auth_email_link (email,purpose,token_hash,user_id,expires_at) VALUES ('player@example.com','verification','digest','user',clock_timestamp()+interval '24 hours');
