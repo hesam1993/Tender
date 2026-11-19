@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { currentAccountSchema, type CurrentAccount } from '@tender/contracts';
+import { useRouter } from 'next/navigation';
+import type { CurrentAccount, SignOutContext } from '@tender/contracts';
 import { messages } from '@/locales/fa-IR';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -10,45 +11,69 @@ import {
   sessionInvalidatedEvent,
   setAccountIdentity,
 } from '@/lib/session-lifecycle';
+import {
+  loadCurrentAccount,
+  signOutCoordinator,
+  SignOutBlocked,
+  signOutStateEvent,
+} from '@/lib/sign-out-coordinator';
+import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 
 export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'unauthorized' | 'unavailable'>(
-    'loading',
-  );
+  const [context, setContext] = useState<SignOutContext | null>(null);
+  const [status, setStatus] = useState<
+    'loading' | 'ready' | 'unauthorized' | 'unavailable' | 'locked'
+  >('loading');
   const generation = useRef(0);
   const request = useRef<AbortController | null>(null);
-  async function load(activity = false) {
-    const current = ++generation.current;
+  const router = useRouter();
+  function hide() {
+    generation.current++;
     request.current?.abort();
+    setAccount(null);
+    setContext(null);
+  }
+  async function load(activity = false) {
+    hide();
+    const current = generation.current;
     const controller = new AbortController();
     request.current = controller;
-    setAccount(null);
     setStatus('loading');
     try {
-      const response = await fetch(
-        activity ? '/api/v1/auth/session-activity' : '/api/v1/auth/current-session',
-        {
-          method: activity ? 'POST' : 'GET',
-          ...(activity ? { headers: { 'Content-Type': 'application/json' }, body: '{}' } : {}),
-          cache: 'no-store',
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
-        },
+      const result = await loadCurrentAccount(
+        activity,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
       );
-      if (current !== generation.current) return;
-      if (response.status === 401) {
+      if (current !== generation.current || controller.signal.aborted) return;
+      if (!result) {
         setAccountIdentity(null);
         setStatus('unauthorized');
         return;
       }
-      if (!response.ok) throw new Error('Account unavailable');
-      const value = currentAccountSchema.parse(await response.json());
-      if (current !== generation.current) return;
-      setAccountIdentity({ userId: value.user.id, sessionId: value.session.id });
-      setAccount(value);
+      setAccountIdentity({ userId: result.account.user.id, sessionId: result.account.session.id });
+      setAccount(result.account);
+      setContext(result.context);
       setStatus('ready');
+    } catch (error) {
+      if (current === generation.current && !controller.signal.aborted) {
+        if (error instanceof SignOutBlocked) {
+          setAccountIdentity(null);
+          setStatus(signOutCoordinator.status() === 'signed-out' ? 'unauthorized' : 'locked');
+        } else setStatus('unavailable');
+      }
+    }
+  }
+  async function logout() {
+    if (!context) return;
+    const origin = context;
+    hide();
+    setStatus('locked');
+    try {
+      await signOutCoordinator.begin(origin);
+      router.replace('/signin');
     } catch {
-      if (current === generation.current && !controller.signal.aborted) setStatus('unavailable');
+      /* Pending lock and visible feedback remain authoritative. */
     }
   }
   useEffect(() => {
@@ -60,27 +85,34 @@ export default function AccountPage() {
     const visible = () => {
       if (document.visibilityState === 'visible') void load();
     };
+    const lockChanged = () => {
+      const state = signOutCoordinator.status();
+      if (state === 'pending' || state === 'storage-error' || state === 'signed-out') {
+        hide();
+        setStatus(state === 'signed-out' ? 'unauthorized' : 'locked');
+      }
+    };
     const channel = 'BroadcastChannel' in window ? new BroadcastChannel(sessionChannel) : null;
     if (channel) channel.onmessage = invalidate;
-    window.addEventListener(sessionInvalidatedEvent, invalidate);
-    window.addEventListener('focus', visible);
-    document.addEventListener('visibilitychange', visible);
-    const hide = () => {
-      generation.current++;
-      request.current?.abort();
-      setAccount(null);
+    const pageHide = () => {
+      hide();
       setStatus('loading');
     };
-    window.addEventListener('pagehide', hide);
+    window.addEventListener(sessionInvalidatedEvent, invalidate);
+    window.addEventListener(signOutStateEvent, lockChanged);
+    window.addEventListener('focus', visible);
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('pagehide', pageHide);
     window.addEventListener('pageshow', visible);
     return () => {
       generation.current++;
       request.current?.abort();
       channel?.close();
       window.removeEventListener(sessionInvalidatedEvent, invalidate);
+      window.removeEventListener(signOutStateEvent, lockChanged);
       window.removeEventListener('focus', visible);
       document.removeEventListener('visibilitychange', visible);
-      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pagehide', pageHide);
       window.removeEventListener('pageshow', visible);
     };
   }, []);
@@ -90,6 +122,7 @@ export default function AccountPage() {
       aria-busy={status === 'loading'}
     >
       <h1 className="text-3xl font-semibold">{messages.accountTitle}</h1>
+      <SignOutNotice />
       {account ? (
         <>
           <p>
@@ -97,8 +130,11 @@ export default function AccountPage() {
           </p>
           <p>{messages.accountVerified}</p>
           <p className="leading-8 text-muted-foreground">{messages.accountFeaturesUnavailable}</p>
+          <Button variant="outline" onClick={() => void logout()}>
+            {messages.signOut}
+          </Button>
         </>
-      ) : (
+      ) : status !== 'locked' ? (
         <Alert role="status">
           <AlertDescription>
             {status === 'loading'
@@ -108,8 +144,11 @@ export default function AccountPage() {
                 : messages.connectionFailed}
           </AlertDescription>
         </Alert>
-      )}
-      <Button onClick={() => void load(true)} disabled={status === 'loading'}>
+      ) : null}
+      <Button
+        onClick={() => void load(true)}
+        disabled={status === 'loading' || status === 'locked'}
+      >
         {messages.refreshAccount}
       </Button>
       {status === 'unauthorized' ? (

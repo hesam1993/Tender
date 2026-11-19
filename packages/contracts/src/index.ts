@@ -83,3 +83,17 @@ export const signInResultSchema = z.discriminatedUnion('status', [
     destination: z.literal('/verification-request'),
   }),
 ]);
+export const signOutContextSchema = z.object({
+  installationId: z.string().uuid(),
+  userId: z.string().min(1).max(128),
+  sessionId: z.string().min(1).max(128),
+});
+export type SignOutContext = z.infer<typeof signOutContextSchema>;
+export const signOutIntentSchema = signOutContextSchema
+  .extend({
+    version: z.literal(1),
+    operationId: z.string().uuid(),
+  })
+  .strict();
+export type SignOutIntent = z.infer<typeof signOutIntentSchema>;
+export const signOutResultSchema = signOutIntentSchema.extend({ status: z.literal('signed-out') });
