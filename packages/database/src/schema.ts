@@ -7,6 +7,7 @@ import {
   index,
   integer,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 const dates = () => ({
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -40,17 +41,37 @@ export const account = pgTable(
   },
   (t) => [uniqueIndex('auth_account_provider_unique').on(t.providerId, t.accountId)],
 );
-export const session = pgTable('auth_session', {
-  id: text('id').primaryKey(),
-  token: text('token').notNull().unique(),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
-  ipAddress: text('ip_address'),
-  userAgent: text('user_agent'),
-  revokedAt: timestamp('revoked_at', { withTimezone: true }),
-  ...dates(),
+export const session = pgTable(
+  'auth_session',
+  {
+    id: text('id').primaryKey(),
+    token: text('token').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    ...dates(),
+  },
+  (t) => [
+    index('auth_session_expiry').on(t.expiresAt),
+    index('auth_session_revoked')
+      .on(t.revokedAt)
+      .where(sql`${t.revokedAt} is not null`),
+  ],
+);
+export const sessionCleanupRun = pgTable('auth_session_cleanup_run', {
+  day: text('day').primaryKey(),
+  cutoffAt: timestamp('cutoff_at', { withTimezone: true }).notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  failedAt: timestamp('failed_at', { withTimezone: true }),
+  status: text('status').notNull().default('running'),
+  attempts: integer('attempts').notNull().default(0),
+  deletedCount: integer('deleted_count').notNull().default(0),
+  durationMs: integer('duration_ms').notNull().default(0),
 });
 export const verification = pgTable('auth_verification', {
   id: text('id').primaryKey(),

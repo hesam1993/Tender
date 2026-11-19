@@ -1,4 +1,8 @@
 import { defineConfig } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+process.env.TENDER_E2E_SCHEMA_FILE ||= join(tmpdir(), `tender-e2e-${randomUUID()}.json`);
 export default defineConfig({
   testDir: './e2e',
   workers: 1,

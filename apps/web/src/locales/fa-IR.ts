@@ -28,6 +28,10 @@ export const messages = {
   accountFeaturesUnavailable: 'تکمیل پروفایل و کشف بازیکن هنوز در دسترس نیستند.',
   accountLoading: 'در حال بررسی حساب…',
   sessionRequired: 'برای دسترسی به حساب، وارد شوید.',
+  sessionExpired: 'نشست شما معتبر نیست یا پایان یافته است. برای ادامه دوباره وارد شوید.',
+  sessionRecovery:
+    'برای بازگشت به حساب، دوباره وارد شوید. پس از ورود، وضعیت حساب فعلی بررسی می‌شود.',
+  sessionUnavailable: 'دسترسی به حساب فعلاً ممکن نیست. اتصال را بررسی و دوباره تلاش کنید.',
   refreshAccount: 'بررسی دوبارهٔ حساب',
   continueCurrentAccount: 'ادامه با حساب فعلی',
   currentAccountGuidance:
