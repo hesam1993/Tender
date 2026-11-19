@@ -1,12 +1,25 @@
 import { test, expect } from '@playwright/test';
-const account = (id = 'actor', email = 'actor@example.test') => ({
-  user: { id, email, emailVerified: true, status: 'active' },
-  session: {
-    id: `session-${id}`,
-    expiresAt: '2026-12-19T12:00:00Z',
-    renewedAt: '2026-11-19T12:00:00Z',
-  },
-  start: { destination: '/account', onboardingAvailable: false, discoveryAvailable: false },
+let logoutIdentity = { userId: 'actor', sessionId: 'session-actor' };
+const account = (id = 'actor', email = 'actor@example.test') => {
+  logoutIdentity = { userId: id, sessionId: `session-${id}` };
+  return {
+    user: { id, email, emailVerified: true, status: 'active' },
+    session: {
+      id: `session-${id}`,
+      expiresAt: '2026-12-19T12:00:00Z',
+      renewedAt: '2026-11-19T12:00:00Z',
+    },
+    start: { destination: '/account', onboardingAvailable: false, discoveryAvailable: false },
+  };
+};
+test.beforeEach(async ({ page }) => {
+  logoutIdentity = { userId: 'actor', sessionId: 'session-actor' };
+  await page.route('**/api/v1/auth/sign-out-context', (route) =>
+    route.fulfill({
+      status: 200,
+      json: { ...logoutIdentity, installationId: 'a1109f7c-1f5c-4198-a43c-b1aef3a0e782' },
+    }),
+  );
 });
 
 test('sign-in validates, prevents repeats, clears passwords and uses the safe account destination', async ({
@@ -50,7 +63,7 @@ test('sign-in validates, prevents repeats, clears passwords and uses the safe ac
   await expect(password).toHaveAttribute('type', 'text');
   await submit.click();
   await expect(page.getByRole('button', { name: 'در حال ورود…' })).toBeDisabled();
-  expect(calls).toBe(1);
+  await expect.poll(() => calls).toBe(1);
   release();
   await expect(page).toHaveURL('/account');
   await expect(page.getByRole('heading', { name: 'حساب شما' })).toBeVisible();

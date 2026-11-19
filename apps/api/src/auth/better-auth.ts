@@ -3,7 +3,8 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { authSchema, databaseForClient, type PoolClient } from '@tender/database';
 import { hashPassword } from 'better-auth/crypto';
 import { createAuthEndpoint } from 'better-auth/api';
-import { setSessionCookie } from 'better-auth/cookies';
+import { setSessionCookie, deleteSessionCookie } from 'better-auth/cookies';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 // Only explicitly owned server-side operations are called. No catch-all handler is mounted.
@@ -45,6 +46,37 @@ export function registrationAuth(client: PoolClient, secret: string, baseURL: st
       {
         id: 'managed-session-issuance',
         endpoints: {
+          logoutCookies: createAuthEndpoint(
+            '/internal-logout-cookies',
+            {
+              method: 'POST',
+              body: z.object({
+                create: z.boolean().default(false),
+                expire: z.boolean().default(false),
+                fallbackInstallationId: z.string().uuid().optional(),
+              }),
+            },
+            async (ctx) => {
+              const name = '__Secure-tender.logout-installation';
+              let installationId = await ctx.getSignedCookie(name, ctx.context.secret);
+              if (ctx.body.create) {
+                installationId ||= ctx.body.fallbackInstallationId ?? randomUUID();
+                await ctx.setSignedCookie(name, installationId, ctx.context.secret, {
+                  httpOnly: true,
+                  secure: true,
+                  sameSite: 'lax',
+                  path: '/api/v1/auth',
+                  maxAge: 60 * 86400,
+                });
+              }
+              const sessionToken = await ctx.getSignedCookie(
+                ctx.context.authCookies.sessionToken.name,
+                ctx.context.secret,
+              );
+              if (ctx.body.expire) deleteSessionCookie(ctx);
+              return { installationId: installationId || null, sessionToken: sessionToken || null };
+            },
+          ),
           // Internal-only: the session service holds the account lock and authorizes rotation.
           createManagedSession: createAuthEndpoint(
             '/internal-managed-session',

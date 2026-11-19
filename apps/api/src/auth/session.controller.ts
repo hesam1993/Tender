@@ -4,12 +4,15 @@ import { messages } from '../locales/fa-IR.js';
 import { SignInService } from './sign-in.service.js';
 import { SessionService, SessionUnauthorized } from './session.service.js';
 import { AuthRateLimit } from './registration.service.js';
+import { ZodError } from 'zod';
+import { SignOutService } from './sign-out.service.js';
 
 @Controller('auth')
 export class SessionController {
   constructor(
     @Inject(SignInService) private readonly signIn: SignInService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(SignOutService) private readonly signOut: SignOutService,
   ) {}
   private headers(req: Request) {
     return new Headers({ cookie: req.headers.cookie ?? '' });
@@ -20,6 +23,8 @@ export class SessionController {
     try {
       return await action();
     } catch (error) {
+      if (error instanceof ZodError)
+        return res.status(400).json({ message: messages.invalidInput });
       if (error instanceof SessionUnauthorized)
         return res.status(401).json({ message: messages.sessionRequired });
       if (error instanceof AuthRateLimit) {
@@ -53,6 +58,24 @@ export class SessionController {
         status: result.status,
         destination: result.status === 'signed-in' ? result.destination : '/verification-request',
       });
+    });
+  }
+  @Post('sign-out-context')
+  logoutContext(@Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (!this.allowed(req, res)) return;
+      const result = await this.signOut.context(this.headers(req));
+      res.setHeader('Set-Cookie', result.cookies);
+      return res.status(200).json(result.context);
+    });
+  }
+  @Post('sign-out')
+  logout(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (!this.allowed(req, res)) return;
+      const result = await this.signOut.submit(body, this.headers(req));
+      if (result.cookies.length) res.setHeader('Set-Cookie', result.cookies);
+      return res.status(200).json(result.data);
     });
   }
   @Get('current-session')

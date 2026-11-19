@@ -72,6 +72,17 @@ export const signInCooldown = pgTable('auth_signin_cooldown', {
   email: text('email').primaryKey(),
   until: timestamp('until', { withTimezone: true }).notNull(),
 });
+// No session FK: an authorized pending logout remains idempotent after session cleanup.
+export const logoutBinding = pgTable(
+  'auth_logout_binding',
+  {
+    installationId: text('installation_id').notNull(),
+    sessionId: text('session_id').notNull(),
+    userId: text('user_id').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('auth_logout_binding_target').on(t.sessionId, t.installationId)],
+);
 // Purpose is part of the key: later recovery links cannot replace verification links.
 export const emailLink = pgTable(
   'auth_email_link',

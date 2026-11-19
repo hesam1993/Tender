@@ -33,13 +33,14 @@ async function close() {
 try {
   await migrateTestSchema(database, schema);
   const registration = new RegistrationService(database, secret, origin);
-  await registration.submit(
-    { email: 'browser-session@example.test', password: 'Abcdef1!' },
-    'fixture',
-  );
-  const job = (await database.pool.query('SELECT url FROM auth_mail_outbox')).rows[0];
-  if (!(await new EmailVerificationService(database).verify(new URL(job.url).hash.slice(1))))
-    throw new Error('Fixture verification failed');
+  for (const email of ['browser-session@example.test', 'browser-other@example.test']) {
+    await registration.submit({ email, password: 'Abcdef1!' }, 'fixture');
+    const job = (
+      await database.pool.query('SELECT url FROM auth_mail_outbox WHERE recipient=$1', [email])
+    ).rows[0];
+    if (!(await new EmailVerificationService(database).verify(new URL(job.url).hash.slice(1))))
+      throw new Error('Fixture verification failed');
+  }
   // This isolated fixture owns signal cleanup, including dropping its schema before exit.
   app = await createApplication({ logger: false }, { shutdownHooks: false });
   await app.listen(3001, '127.0.0.1');

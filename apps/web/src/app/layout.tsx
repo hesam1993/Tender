@@ -2,6 +2,7 @@ import { messages } from '@/locales/fa-IR';
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
+import { SignOutLifecycle } from '@/components/auth/sign-out-lifecycle';
 const vazirmatn = localFont({
   src: '../fonts/Vazirmatn-Variable.ttf',
   variable: '--font-vazirmatn',
@@ -12,7 +13,10 @@ export const metadata: Metadata = { title: messages.brand, description: messages
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fa-IR" dir="rtl" className={vazirmatn.variable}>
-      <body>{children}</body>
+      <body>
+        <SignOutLifecycle />
+        {children}
+      </body>
     </html>
   );
 }

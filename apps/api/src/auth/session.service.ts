@@ -112,13 +112,13 @@ export class SessionService {
         returnHeaders: true,
       });
       await client.query(
-        'UPDATE auth_session SET revoked_at=clock_timestamp() WHERE user_id=$1 AND id=$2',
+        'UPDATE auth_session SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE user_id=$1 AND id=$2',
         [identity.userId, identity.id],
       );
       return { id: issued.response.id, cookies: issued.headers.getSetCookie() };
     }
     await client.query(
-      `UPDATE auth_session SET revoked_at=clock_timestamp() WHERE user_id=$1
+      `UPDATE auth_session SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE user_id=$1
       AND ($2='all' OR ($2='current' AND id=$3) OR ($2='others' AND id<>$3))`,
       [identity.userId, mode, identity.id],
     );

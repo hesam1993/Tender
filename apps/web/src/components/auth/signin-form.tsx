@@ -19,6 +19,8 @@ import { RetryCountdown } from './retry-countdown';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { announceSessionChange } from '@/lib/session-lifecycle';
+import { signOutCoordinator, SignOutBlocked } from '@/lib/sign-out-coordinator';
+import { SignOutNotice, useSignOutStatus } from './sign-out-lifecycle';
 
 export function SigninForm() {
   const [email, setEmail] = useState('');
@@ -32,9 +34,11 @@ export function SigninForm() {
   // A changed address must not bypass either the shared IP wait or known address cooldown.
   const retry = useRetryCountdown('sign-in');
   const router = useRouter();
+  const signOutStatus = useSignOutStatus();
+  const locked = ['checking', 'pending', 'storage-error'].includes(signOutStatus);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy.current || retry.remaining > 0) return;
+    if (busy.current || retry.remaining > 0 || locked) return;
     const parsed = authEmailSchema.safeParse({ email });
     if (!parsed.success) {
       setInvalid(true);
@@ -55,13 +59,19 @@ export function SigninForm() {
         new URLSearchParams(window.location.search).get('returnTo'),
         window.location.origin,
       );
-      const response = await fetch('/api/v1/auth/sign-in', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        cache: 'no-store',
-        body: JSON.stringify({ ...parsed.data, password: password.current.value, returnTo }),
-        signal: AbortSignal.timeout(20000),
-      });
+      const response = await signOutCoordinator.signIn(() =>
+        fetch('/api/v1/auth/sign-in', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({
+            ...parsed.data,
+            password: password.current?.value ?? '',
+            returnTo,
+          }),
+          signal: AbortSignal.timeout(20000),
+        }),
+      );
       if (response.status === 429) {
         const result = await response.json().catch(() => null);
         retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
@@ -80,8 +90,8 @@ export function SigninForm() {
       }
       announceSessionChange();
       router.replace(allowedReturnTarget(result.destination, window.location.origin));
-    } catch {
-      setMessage(messages.connectionFailed);
+    } catch (error) {
+      if (!(error instanceof SignOutBlocked)) setMessage(messages.connectionFailed);
     } finally {
       if (password.current) password.current.value = '';
       setVisible(false);
@@ -92,9 +102,10 @@ export function SigninForm() {
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-3xl font-semibold">{messages.signinTitle}</h1>
+      <SignOutNotice />
       <form noValidate onSubmit={submit} aria-busy={pending}>
         <FieldGroup>
-          <Field data-invalid={invalid} data-disabled={pending}>
+          <Field data-invalid={invalid} data-disabled={pending || locked}>
             <FieldLabel htmlFor="email">{messages.email}</FieldLabel>
             <Input
               ref={emailInput}
@@ -104,7 +115,7 @@ export function SigninForm() {
               dir="ltr"
               autoComplete="username"
               required
-              disabled={pending}
+              disabled={pending || locked}
               value={email}
               aria-invalid={invalid}
               aria-describedby={invalid ? 'email-error' : undefined}
@@ -117,9 +128,9 @@ export function SigninForm() {
             />
             {invalid ? <FieldError id="email-error">{messages.invalidEmail}</FieldError> : null}
           </Field>
-          <Field data-disabled={pending}>
+          <Field data-disabled={pending || locked}>
             <FieldLabel htmlFor="password">{messages.password}</FieldLabel>
-            <InputGroup data-disabled={pending}>
+            <InputGroup data-disabled={pending || locked}>
               <InputGroupInput
                 ref={password}
                 id="password"
@@ -128,12 +139,12 @@ export function SigninForm() {
                 dir="ltr"
                 autoComplete="current-password"
                 required
-                disabled={pending}
+                disabled={pending || locked}
               />
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   size="icon-sm"
-                  disabled={pending}
+                  disabled={pending || locked}
                   onClick={() => setVisible((value) => !value)}
                   aria-label={visible ? messages.hidePassword : messages.showPassword}
                   aria-controls="password"
@@ -144,7 +155,7 @@ export function SigninForm() {
               </InputGroupAddon>
             </InputGroup>
           </Field>
-          <Button type="submit" disabled={pending || retry.remaining > 0}>
+          <Button type="submit" disabled={pending || locked || retry.remaining > 0}>
             {pending ? messages.signingIn : messages.signin}
           </Button>
         </FieldGroup>

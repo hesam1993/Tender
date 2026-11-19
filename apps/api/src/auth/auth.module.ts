@@ -6,6 +6,7 @@ import { RegistrationService } from './registration.service.js';
 import { SignInService } from './sign-in.service.js';
 import { SessionService } from './session.service.js';
 import { SessionController } from './session.controller.js';
+import { SignOutService } from './sign-out.service.js';
 const DATABASE = Symbol('auth-database');
 @Injectable()
 class DatabaseLifecycle implements OnApplicationShutdown {
@@ -53,6 +54,17 @@ class DatabaseLifecycle implements OnApplicationShutdown {
       useFactory: (database: ReturnType<typeof createDatabase>) =>
         new service(database, process.env.BETTER_AUTH_SECRET!, process.env.PUBLIC_APP_ORIGIN!),
     })),
+    {
+      provide: SignOutService,
+      inject: [DATABASE, SessionService, RegistrationService],
+      useFactory: (database: ReturnType<typeof createDatabase>, sessions: SessionService) =>
+        new SignOutService(
+          database,
+          sessions,
+          process.env.BETTER_AUTH_SECRET!,
+          process.env.PUBLIC_APP_ORIGIN!,
+        ),
+    },
   ],
 })
 export class AuthModule {}
