@@ -110,6 +110,9 @@ export default function VerificationRequestPage() {
       </div>
       <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
       <Button asChild variant="link">
+        <Link href="/password/reset">{messages.requestRecovery}</Link>
+      </Button>
+      <Button asChild variant="link">
         <Link href="/signin">{messages.signin}</Link>
       </Button>
       <Link href="/signup" className="py-3 underline">

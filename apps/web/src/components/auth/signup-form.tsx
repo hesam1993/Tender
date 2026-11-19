@@ -209,6 +209,9 @@ export function SignupForm() {
       </Button>
       <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
       <Button asChild variant="link">
+        <Link href="/password/reset">{messages.requestRecovery}</Link>
+      </Button>
+      <Button asChild variant="link">
         <Link href="/signin">{messages.signin}</Link>
       </Button>
     </section>

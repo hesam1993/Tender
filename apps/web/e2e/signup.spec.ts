@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { authAccepted } from '@tender/contracts';
 const guidance =
-  'اگر حساب تأییدشده دارید، وارد شوید. برای تکمیل تأیید ایمیل می‌توانید پیوند تازه درخواست کنید. بازیابی رمز عبور هنوز در دسترس نیست.';
+  'اگر حساب تأییدشده دارید، وارد شوید. برای تکمیل تأیید ایمیل می‌توانید پیوند تازه درخواست کنید. برای دریافت راهنمای بازیابی رمز عبور می‌توانید درخواست بدهید.';
 
 test('Persian signup validates fields, focuses errors and toggles password visibility', async ({
   page,
@@ -177,11 +177,15 @@ test('resend respects longer server retry times and scopes the countdown to the 
   await expect(page.getByRole('timer')).toHaveCount(0);
 });
 
-test('welcome links to usable signup and explains unavailable authentication features truthfully', async ({
+test('welcome links to usable signup and offers the delivered authentication request entries', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'ساخت حساب' })).toHaveAttribute('href', '/signup');
   await expect(page.getByText(guidance, { exact: true })).toBeVisible();
   await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'درخواست بازیابی رمز عبور' })).toHaveAttribute(
+    'href',
+    '/password/reset',
+  );
 });

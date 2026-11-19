@@ -1,5 +1,6 @@
 import { Module, Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { createDatabase } from '@tender/database';
+import { PasswordRecoveryService } from './password-recovery.service.js';
 import { AuthController } from './auth.controller.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { RegistrationService } from './registration.service.js';
@@ -46,6 +47,12 @@ class DatabaseLifecycle implements OnApplicationShutdown {
       inject: [DATABASE],
       useFactory: (database: ReturnType<typeof createDatabase>) =>
         new EmailVerificationService(database),
+    },
+    {
+      provide: PasswordRecoveryService,
+      inject: [DATABASE, RegistrationService],
+      useFactory: (database: ReturnType<typeof createDatabase>) =>
+        new PasswordRecoveryService(database, process.env.PUBLIC_APP_ORIGIN!),
     },
     DatabaseLifecycle,
     ...[SignInService, SessionService].map((service) => ({

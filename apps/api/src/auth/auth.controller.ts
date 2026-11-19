@@ -3,6 +3,7 @@ import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/comm
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { emailVerificationRequestSchema } from '@tender/contracts';
+import { PasswordRecoveryService } from './password-recovery.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { RegistrationService, AuthRateLimit } from './registration.service.js';
 
@@ -11,6 +12,7 @@ export class AuthController {
   constructor(
     @Inject(RegistrationService) private readonly registration: RegistrationService,
     @Inject(EmailVerificationService) private readonly verification: EmailVerificationService,
+    @Inject(PasswordRecoveryService) private readonly recovery: PasswordRecoveryService,
   ) {}
   private async respond(req: Request, res: Response, action: () => Promise<unknown>) {
     res.setHeader('Cache-Control', 'no-store');
@@ -46,6 +48,13 @@ export class AuthController {
   resend(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
     return this.respond(req, res, () =>
       this.registration.submit(body, req.ip ?? req.socket.remoteAddress ?? 'unknown', true),
+    );
+  }
+  @Post('password-recovery-requests')
+  @HttpCode(202)
+  recover(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(req, res, () =>
+      this.recovery.submit(body, req.ip ?? req.socket.remoteAddress ?? 'unknown'),
     );
   }
   @Post('verify-email')
