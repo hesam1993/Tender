@@ -23,7 +23,7 @@ export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
   const [context, setContext] = useState<SignOutContext | null>(null);
   const [status, setStatus] = useState<
-    'loading' | 'ready' | 'unauthorized' | 'unavailable' | 'locked'
+    'loading' | 'ready' | 'unauthorized' | 'reauthenticate' | 'unavailable' | 'locked'
   >('loading');
   const generation = useRef(0);
   const request = useRef<AbortController | null>(null);
@@ -48,7 +48,7 @@ export default function AccountPage() {
       if (current !== generation.current || controller.signal.aborted) return;
       if (!result) {
         setAccountIdentity(null);
-        setStatus('unauthorized');
+        setStatus('reauthenticate');
         return;
       }
       setAccountIdentity({ userId: result.account.user.id, sessionId: result.account.session.id });
@@ -139,9 +139,11 @@ export default function AccountPage() {
           <AlertDescription>
             {status === 'loading'
               ? messages.accountLoading
-              : status === 'unauthorized'
-                ? messages.sessionRequired
-                : messages.connectionFailed}
+              : status === 'reauthenticate'
+                ? messages.sessionExpired
+                : status === 'unauthorized'
+                  ? messages.sessionRequired
+                  : messages.sessionUnavailable}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -151,9 +153,15 @@ export default function AccountPage() {
       >
         {messages.refreshAccount}
       </Button>
-      {status === 'unauthorized' ? (
+      {status === 'unauthorized' || status === 'reauthenticate' ? (
         <Button asChild variant="outline">
-          <Link href="/signin">{messages.signin}</Link>
+          <Link
+            href={
+              status === 'reauthenticate' ? '/signin?reason=session&returnTo=%2Faccount' : '/signin'
+            }
+          >
+            {messages.signin}
+          </Link>
         </Button>
       ) : null}
     </main>

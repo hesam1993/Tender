@@ -3,6 +3,7 @@ import { PgBoss } from 'pg-boss';
 import { createDatabase } from '@tender/database';
 import { createAuthMailDelivery } from './auth-mail-transport.js';
 import { deliverAuthMail } from './auth-mail.js';
+import { registerSessionCleanup } from './session-cleanup.js';
 async function main() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is required; see apps/worker/.env.example');
@@ -13,6 +14,14 @@ async function main() {
   );
   await boss.start();
   const database = createDatabase(connectionString);
+  try {
+    await registerSessionCleanup(boss, database);
+  } catch {
+    await boss.stop();
+    await database.close();
+    delivery.transport.close();
+    throw new Error('Session cleanup registration failed');
+  }
   let working: Promise<unknown> | undefined;
   const timer = setInterval(() => {
     if (working) return;
@@ -31,8 +40,8 @@ async function main() {
     clearInterval(timer);
     await working;
     delivery.transport.close();
-    await database.close();
     await boss.stop();
+    await database.close();
   };
   process.once('SIGINT', () => {
     void shutdown();

@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
@@ -23,6 +23,10 @@ import { signOutCoordinator, SignOutBlocked } from '@/lib/sign-out-coordinator';
 import { SignOutNotice, useSignOutStatus } from './sign-out-lifecycle';
 
 export function SigninForm() {
+  const [recovering, setRecovering] = useState(false);
+  useEffect(() => {
+    setRecovering(new URLSearchParams(window.location.search).get('reason') === 'session');
+  }, []);
   const [email, setEmail] = useState('');
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
@@ -103,6 +107,9 @@ export function SigninForm() {
     <section className="flex flex-col gap-6">
       <h1 className="text-3xl font-semibold">{messages.signinTitle}</h1>
       <SignOutNotice />
+      {recovering && !locked ? (
+        <p className="leading-8 text-muted-foreground">{messages.sessionRecovery}</p>
+      ) : null}
       <form noValidate onSubmit={submit} aria-busy={pending}>
         <FieldGroup>
           <Field data-invalid={invalid} data-disabled={pending || locked}>

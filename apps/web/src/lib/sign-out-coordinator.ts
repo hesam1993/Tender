@@ -45,6 +45,7 @@ export async function loadCurrentAccount(
     if (!response.ok) throw new Error('Account unavailable');
     const account = currentAccountSchema.parse(await response.json());
     const setup = await post('sign-out-context', {}, signal);
+    if (setup.status === 401) return null;
     if (!setup.ok) throw new Error('Logout setup unavailable');
     const context = signOutContextSchema.parse(await setup.json());
     if (context.userId !== account.user.id || context.sessionId !== account.session.id)

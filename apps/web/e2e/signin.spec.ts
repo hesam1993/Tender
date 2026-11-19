@@ -170,7 +170,7 @@ test('account view hides stale identity on lifecycle invalidation and reauthoriz
   await expect(page.getByText('actor@example.test', { exact: true })).toHaveCount(0);
   unavailable = true;
   await page.evaluate(() => window.dispatchEvent(new Event('tender:session-invalidated')));
-  await expect(page.getByRole('status')).toContainText('ارتباط برقرار نشد');
+  await expect(page.getByRole('status')).toContainText('دسترسی به حساب فعلاً ممکن نیست');
   await expect(page.getByText('other@example.test', { exact: true })).toHaveCount(0);
   await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
 });
@@ -185,10 +185,10 @@ test('unauthorized account requires sign-in; verification continuation retains t
     route.fulfill({ status: 401, json: {} }),
   );
   await page.goto('/account');
-  await expect(page.getByRole('status')).toContainText('وارد شوید');
+  await expect(page.getByRole('status')).toContainText('دوباره وارد شوید');
   await expect(page.getByRole('link', { name: 'ورود', exact: true })).toHaveAttribute(
     'href',
-    '/signin',
+    '/signin?reason=session&returnTo=%2Faccount',
   );
   await page.route('**/api/v1/auth/verify-email', (route) =>
     route.fulfill({ status: 202, json: { verified: true } }),
