@@ -1,10 +1,11 @@
+import { authMessages } from './locales/fa-IR.js';
+export { authMessages } from './locales/fa-IR.js';
 import { z } from 'zod';
 export const API_VERSION = 'v1' as const;
 export const livenessSchema = z.object({ status: z.literal('ok'), service: z.literal('api') });
 export type Liveness = z.infer<typeof livenessSchema>;
 
-export const passwordRequirements =
-  '۸ تا ۱۶ نویسه، دست‌کم یک حرف بزرگ انگلیسی، یک رقم انگلیسی و یک نماد؛ فقط نویسه‌های انگلیسی بدون فاصله.';
+export const passwordRequirements = authMessages.passwordRequirements;
 export const passwordSchema = z
   .string()
   .min(8, passwordRequirements)
@@ -20,18 +21,16 @@ export const signupSchema = z
       .trim()
       .toLowerCase()
       .max(254)
-      .pipe(z.email({ error: 'نشانی ایمیل معتبر وارد کنید.' })),
+      .pipe(z.email({ error: authMessages.invalidEmail })),
     password: passwordSchema,
   })
   .strict();
 export const authEmailSchema = signupSchema.pick({ email: true });
-export const authAccountAccessGuidance =
-  'ورود به حساب و بازیابی رمز عبور هنوز در دسترس نیستند. برای تکمیل تأیید ایمیل می‌توانید پیوند تازه درخواست کنید.';
+export const authAccountAccessGuidance = authMessages.accountAccessGuidance;
 
 export const authAccepted = {
   status: 'accepted',
-  message:
-    'اگر این نشانی واجد شرایط باشد، ایمیل تأیید ارسال می‌شود. صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. می‌توانید دوباره درخواست تأیید بدهید. ورود به حساب و بازیابی رمز عبور هنوز در دسترس نیستند.',
+  message: authMessages.accepted,
 } as const;
 
 // Additive metadata; optional while older v1 servers/clients remain supported.

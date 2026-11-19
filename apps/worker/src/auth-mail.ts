@@ -1,3 +1,4 @@
+import { messages } from './locales/fa-IR.js';
 import { createDatabase } from '@tender/database';
 import type { AuthMailTransport } from './auth-mail-transport.js';
 
@@ -30,9 +31,9 @@ export async function deliverAuthMail(
         await transport.sendMail({
           from,
           to: mail.recipient,
-          subject: 'تأیید ایمیل تندر',
+          subject: messages.verificationSubject,
           messageId: `<${mail.id}@tender>`,
-          text: `برای تأیید ایمیل خود در تندر، این پیوند را باز کنید:\n${mail.url}\nاین پیوند تا ۲۴ ساعت پس از صدور معتبر است. فقط جدیدترین پیوند معتبر است؛ ایمیل قبلی ممکن است دیرتر برسد. اگر درخواست نداده‌اید، این پیام را نادیده بگیرید.`,
+          text: messages.verificationBody(mail.url),
         });
         await client.query(
           'UPDATE auth_mail_outbox SET sent_at = clock_timestamp(), url = NULL, updated_at = clock_timestamp() WHERE id = $1',

@@ -167,6 +167,7 @@ test('resend respects longer server retry times and scopes the countdown to the 
   await expect(submit).toBeDisabled();
   await email.fill('other@example.test');
   await expect(submit).toBeEnabled();
+  await expect(page.getByRole('status')).toHaveText('');
   await email.fill('hourly@example.test');
   await expect(submit).toBeDisabled();
   await page.clock.fastForward(3599000);

@@ -1,3 +1,4 @@
+import { messages } from '../locales/fa-IR.js';
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
@@ -15,7 +16,7 @@ export class AuthController {
     res.setHeader('Cache-Control', 'no-store');
     // Same-origin JSON requests only. Proxy trust is limited centrally to explicitly configured proxy IPs.
     if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('application/json')) {
-      return res.status(403).json({ message: 'درخواست مجاز نیست.' });
+      return res.status(403).json({ message: messages.forbidden });
     }
     try {
       return res.status(202).json(await action());
@@ -23,16 +24,14 @@ export class AuthController {
       if (error instanceof ZodError)
         return res
           .status(400)
-          .json({ message: 'اطلاعات را بررسی کنید.', fields: error.flatten().fieldErrors });
+          .json({ message: messages.invalidInput, fields: error.flatten().fieldErrors });
       if (error instanceof AuthRateLimit) {
         res.setHeader('Retry-After', String(error.retryAfter));
-        return res
-          .status(429)
-          .json({ message: 'لطفاً کمی بعد دوباره تلاش کنید.', retryAfter: error.retryAfter });
+        return res.status(429).json({ message: messages.retryLater, retryAfter: error.retryAfter });
       }
       // Never log request bodies, addresses, credentials, SQL parameters, or mail URLs.
       console.error('Authentication operation failed. Check database/service availability.');
-      return res.status(503).json({ message: 'ارتباط برقرار نشد. دوباره تلاش کنید.' });
+      return res.status(503).json({ message: messages.connectionFailed });
     }
   }
   @Post('sign-up')

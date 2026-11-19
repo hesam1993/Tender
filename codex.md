@@ -18,6 +18,7 @@ The repository contains design exports, a story backlog, and a prepared Next.js/
 - The initial setup and AUTH-01 implementation were originally mixed in local commits. Their rewritten history lives on `story/AUTH-01-create-account`; `main` and `develop` start from a governance-only baseline until reviewed work is integrated.
 - `HANDOFF.md` is strictly local. Include `/HANDOFF.md` in `.gitignore` from the first commit; never stage, commit, force-add, or otherwise include its contents in Git history. Preserve the working file when changing branches or cleaning up history.
 - `/designs/`, `/docs/`, and `/wireframes/` are also local-only by user request. Keep them ignored alongside local secrets, dependencies, caches, and build output. Retain the bundled application font/license and generated application styles in version control; reference assets needed for regeneration must be preserved separately.
+- Update the ignored local `HANDOFF.md` after each completed implementation, validation, branch/merge, and commit step, before proceeding. Record actual results and remaining work without secrets; never stage the handoff.
 - Before committing, verify the active story branch and staged changes. Follow these rules for future stories; existing authorization for a task does not authorize publishing or merging it.
 
 ## Application validation preference
@@ -96,6 +97,14 @@ The design package includes representative states and navigation, not implemente
 Profile forms use separate single-select city, area/neighborhood, and skill fields. Area options depend on city; courts depend on the selected location. Preferences use predefined multi-select goals, weekdays, time windows, and courts, with About me as their only text field. A game proposal uses predefined date, time slot, duration, court, and optional practice-note choices. Location and court entries in design exports are illustrative catalog data.
 
 Discovery uses a Tinder-style photo-first stacked deck. Physical left swipe passes; physical right swipe expresses interest. Preserve these directions in RTL and retain explicit Pass/Interested buttons. Only mutual interest unlocks a match. See the revised layout specification for selector and gesture behavior.
+
+## Translation files and user-facing copy
+
+- For all repository application source, keep user-facing text in locale translation files (`src/locales/<locale>.ts`), including page metadata, labels, accessibility text, validation feedback, API messages and mail subjects/bodies. Never write translated strings directly in JSX/templates, controllers or application logic. Reference typed, semantic message keys instead.
+- Persian (`fa-IR`) remains the implemented default. Preserve RTL/Vazirmatn and approved wording. Adding translation files does not authorize new locales, a language selector, or product-policy changes.
+- Keep complete sentences and typed interpolation functions in catalogs; do not concatenate translated sentence fragments. Keep user-provided data separate and preserve `bdi`/LTR isolation for email addresses and URLs.
+- Share contract/validation copy through `@tender/contracts` where needed; web, API and worker catalogs own their presentation copy. Preserve existing v1 response text and the 30-day compatibility window when extracting translations.
+- Run the localization ESLint guard with `pnpm lint`. It rejects inline Persian literals outside catalogs, nonempty JSX text and literal user-facing JSX attributes. Protocol identifiers, routes, CSS, redacted operational logs, test fixtures/assertions and documentation are not product translations. Keep independent literal expectations in tests where they protect approved wording.
 
 ## Persian and RTL-first design
 

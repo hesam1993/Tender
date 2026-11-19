@@ -1,4 +1,6 @@
 'use client';
+import { messages } from '@/locales/fa-IR';
+
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
@@ -12,6 +14,7 @@ import {
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { RetryCountdown } from './retry-countdown';
+import { VerificationMailHelp } from './verification-mail-help';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel, FieldDescription, FieldError, FieldGroup } from '@/components/ui/field';
@@ -39,7 +42,7 @@ export function SignupForm() {
     setFields((current) => {
       const next = { ...current };
       if (valid) delete next[field];
-      else next[field] = field === 'email' ? 'نشانی ایمیل معتبر وارد کنید.' : passwordRequirements;
+      else next[field] = field === 'email' ? messages.invalidEmail : passwordRequirements;
       return next;
     });
   }
@@ -50,7 +53,7 @@ export function SignupForm() {
     if (!parsed.success) {
       const errors = parsed.error.flatten().fieldErrors;
       setFields({
-        ...(errors.email ? { email: 'نشانی ایمیل معتبر وارد کنید.' } : {}),
+        ...(errors.email ? { email: messages.invalidEmail } : {}),
         ...(errors.password ? { password: passwordRequirements } : {}),
       });
       if (errors.email) emailInput.current?.focus();
@@ -86,10 +89,10 @@ export function SignupForm() {
       } else if (response.status === 429) {
         const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
         retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
-        setMessage('درخواست موقتاً محدود شده است.');
-      } else setMessage('درخواست انجام نشد. ایمیل شما حفظ شده است؛ دوباره تلاش کنید.');
+        setMessage(messages.requestLimited);
+      } else setMessage(messages.signupFailed);
     } catch {
-      setMessage('ارتباط برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.');
+      setMessage(messages.networkFailed);
     } finally {
       if (password.current) password.current.value = '';
       setVisible(false);
@@ -100,15 +103,15 @@ export function SignupForm() {
   return (
     <section className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
-        <p className="text-2xl font-bold">تندر</p>
-        <h1 className="text-3xl font-semibold">حساب خودت را بساز</h1>
-        <p className="text-muted-foreground">هم‌بازی بعدی‌ات را پیدا کن. هم‌سطح تو، نزدیک تو.</p>
+        <p className="text-2xl font-bold">{messages.brand}</p>
+        <h1 className="text-3xl font-semibold">{messages.signupTitle}</h1>
+        <p className="text-muted-foreground">{messages.signupTagline}</p>
       </header>
       {!accepted ? (
         <form noValidate onSubmit={submit} aria-busy={pending}>
           <FieldGroup>
             <Field data-invalid={Boolean(fields.email)} data-disabled={pending}>
-              <FieldLabel htmlFor="email">ایمیل</FieldLabel>
+              <FieldLabel htmlFor="email">{messages.email}</FieldLabel>
               <Input
                 ref={emailInput}
                 id="email"
@@ -131,7 +134,7 @@ export function SignupForm() {
               {fields.email ? <FieldError id="email-error">{fields.email}</FieldError> : null}
             </Field>
             <Field data-invalid={Boolean(fields.password)} data-disabled={pending}>
-              <FieldLabel htmlFor="password">رمز عبور</FieldLabel>
+              <FieldLabel htmlFor="password">{messages.password}</FieldLabel>
               <FieldDescription id="password-help">{passwordRequirements}</FieldDescription>
               <InputGroup data-disabled={pending}>
                 <InputGroupInput
@@ -155,7 +158,7 @@ export function SignupForm() {
                     size="icon-sm"
                     onClick={() => setVisible((value) => !value)}
                     disabled={pending}
-                    aria-label={visible ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
+                    aria-label={visible ? messages.hidePassword : messages.showPassword}
                     aria-controls="password"
                     aria-pressed={visible}
                   >
@@ -168,22 +171,23 @@ export function SignupForm() {
               ) : null}
             </Field>
             <Button type="submit" disabled={pending || retry.remaining > 0}>
-              {pending ? 'در حال ارسال…' : 'ساخت حساب'}
+              {pending ? messages.sending : messages.signup}
             </Button>
           </FieldGroup>
         </form>
       ) : (
         <div className="flex flex-col gap-4">
-          <h2 className="text-xl font-semibold">ایمیل خود را بررسی کنید</h2>
+          <h2 className="text-xl font-semibold">{messages.checkEmail}</h2>
+          <VerificationMailHelp />
           <p>
-            ایمیل: <bdi>{email}</bdi>
+            {messages.emailPrefix} <bdi>{email}</bdi>
           </p>
           <Button
             type="button"
             disabled={pending || retry.remaining > 0}
             onClick={() => void request('/api/v1/auth/verification-requests', { email })}
           >
-            {pending ? 'در حال ارسال…' : 'درخواست دوبارهٔ ایمیل تأیید'}
+            {pending ? messages.sending : messages.resendVerification}
           </Button>
           <Button
             type="button"
@@ -194,7 +198,7 @@ export function SignupForm() {
               setMessage('');
             }}
           >
-            اصلاح نشانی ایمیل
+            {messages.editEmail}
           </Button>
         </div>
       )}
@@ -207,7 +211,7 @@ export function SignupForm() {
         ) : null}
       </div>
       <Button asChild variant="link" className="self-start">
-        <Link href="/verification-request">درخواست ایمیل تأیید</Link>
+        <Link href="/verification-request">{messages.requestVerification}</Link>
       </Button>
       <p className="text-sm leading-7 text-muted-foreground">{authAccountAccessGuidance}</p>
     </section>

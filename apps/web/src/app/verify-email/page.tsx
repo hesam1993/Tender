@@ -1,17 +1,19 @@
 'use client';
+import { messages } from '@/locales/fa-IR';
+
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { emailVerificationResultSchema, emailVerificationTokenSchema } from '@tender/contracts';
 import { Button } from '@/components/ui/button';
+import { VerificationMailHelp } from '@/components/auth/verification-mail-help';
 
 type VerificationState = 'ready' | 'pending' | 'verified' | 'invalid' | 'unavailable';
-const messages: Record<VerificationState, string> = {
-  ready: 'برای تأیید نشانی ایمیل، ادامه را بزنید.',
-  pending: 'در حال بررسی پیوند تأیید…',
-  verified: 'ایمیل تأیید شد. ورود به حساب هنوز در دسترس نیست.',
-  invalid:
-    'این پیوند معتبر نیست، منقضی شده، استفاده شده یا با پیوند تازه جایگزین شده است. می‌توانید ایمیل تازه درخواست کنید. اگر ایمیل شما قبلاً تأیید شده است، نیاز به تأیید دوباره نیست. ورود به حساب هنوز در دسترس نیست.',
-  unavailable: 'ارتباط برقرار نشد. تأیید ایمیل انجام‌شده فرض نمی‌شود؛ دوباره تلاش کنید.',
+const verificationMessages: Record<VerificationState, string> = {
+  ready: messages.verificationReady,
+  pending: messages.verificationPending,
+  verified: messages.verificationSuccess,
+  invalid: messages.verificationInvalid,
+  unavailable: messages.verificationUnavailable,
 };
 
 export default function VerifyEmailPage() {
@@ -56,28 +58,29 @@ export default function VerifyEmailPage() {
       className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12"
       aria-busy={pending}
     >
-      <h1 className="text-3xl font-semibold">تأیید ایمیل</h1>
+      <h1 className="text-3xl font-semibold">{messages.verifyEmail}</h1>
       <p role="status" aria-live="polite" className="leading-8">
-        {messages[state]}
+        {verificationMessages[state]}
       </p>
       {!done ? (
         <Button type="button" onClick={() => void verify()} disabled={pending}>
           {pending
-            ? 'در حال بررسی…'
+            ? messages.checking
             : state === 'unavailable'
-              ? 'تلاش دوباره برای تأیید'
-              : 'ادامه و تأیید ایمیل'}
+              ? messages.retryVerification
+              : messages.confirmVerification}
         </Button>
       ) : null}
       {state !== 'verified' ? (
         <>
+          <VerificationMailHelp />
           <Button asChild variant="outline">
-            <Link href="/verification-request">درخواست ایمیل تازه</Link>
+            <Link href="/verification-request">{messages.requestFreshEmail}</Link>
           </Button>
         </>
       ) : null}
       <Button asChild variant="ghost">
-        <Link href="/">بازگشت به صفحهٔ آغاز</Link>
+        <Link href="/">{messages.backHome}</Link>
       </Button>
     </main>
   );
