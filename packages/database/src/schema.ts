@@ -17,6 +17,7 @@ export const user = pgTable('auth_user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
+  status: text('status').notNull().default('active'),
   ...dates(),
 });
 export const account = pgTable(
@@ -48,6 +49,7 @@ export const session = pgTable('auth_session', {
     .references(() => user.id, { onDelete: 'cascade' }),
   ipAddress: text('ip_address'),
   userAgent: text('user_agent'),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
   ...dates(),
 });
 export const verification = pgTable('auth_verification', {
@@ -56,6 +58,19 @@ export const verification = pgTable('auth_verification', {
   value: text('value').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   ...dates(),
+});
+export const signInAttempt = pgTable(
+  'auth_signin_attempt',
+  {
+    id: text('id').primaryKey(),
+    scope: text('scope').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('auth_signin_attempt_scope_time').on(t.scope, t.createdAt)],
+);
+export const signInCooldown = pgTable('auth_signin_cooldown', {
+  email: text('email').primaryKey(),
+  until: timestamp('until', { withTimezone: true }).notNull(),
 });
 // Purpose is part of the key: later recovery links cannot replace verification links.
 export const emailLink = pgTable(

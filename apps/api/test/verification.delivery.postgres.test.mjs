@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createDatabase } from '@tender/database';
 import { createApplication } from '../dist/application.js';
 import { registrationAuth } from '../dist/auth/better-auth.js';
@@ -44,11 +44,7 @@ test(
     let app;
     const query = (sql, args) => database.pool.query(sql, args);
     try {
-      const migration = await readFile(
-        new URL('../../../packages/database/migrations/0000_rainy_psynapse.sql', import.meta.url),
-        'utf8',
-      );
-      await query(migration.replaceAll('"public".', `"${schema}".`));
+      await migrateTestSchema(database, schema);
       app = await createApplication({ logger: false });
       await app.listen(0, '127.0.0.1');
       const base = await app.getUrl();
@@ -179,11 +175,11 @@ test(
           const token = await issuedToken('token-owner@example.test');
           const client = await database.pool.connect();
           try {
-            // Fixture only: no sign-in endpoint, session UI or AUTH-04 behavior is shipped here.
+            // Use the delivered sign-in boundary; verification must preserve this current actor.
             const auth = registrationAuth(client, secret, origin);
-            const signedIn = await auth.api.signInEmail({
-              body: { email: 'session-actor@example.test', password: 'Abcdef1!' },
-              asResponse: true,
+            const signedIn = await post('sign-in', {
+              email: 'session-actor@example.test',
+              password: 'Abcdef1!',
             });
             assert.equal(signedIn.status, 200);
             const cookies = signedIn.headers.getSetCookie();
@@ -204,6 +200,11 @@ test(
               query: { disableCookieCache: true, disableRefresh: true },
             });
             assert.equal(after.user.id, actor.id);
+            const current = await fetch(`${base}/api/v1/auth/current-session`, {
+              headers: { Cookie: cookie },
+            });
+            assert.equal(current.status, 200);
+            assert.equal((await current.json()).user.id, actor.id);
             assert.equal(
               (await query('SELECT email_verified FROM auth_user WHERE id=$1', [owner.id])).rows[0]
                 .email_verified,

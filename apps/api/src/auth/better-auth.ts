@@ -1,10 +1,12 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { authSchema, databaseForClient, type PoolClient } from '@tender/database';
-import { passwordSchema } from '@tender/contracts';
 import { hashPassword } from 'better-auth/crypto';
+import { createAuthEndpoint } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
+import { z } from 'zod';
 
-// Only server-side signup is called. The catch-all handler is deliberately NOT mounted.
+// Only explicitly owned server-side operations are called. No catch-all handler is mounted.
 // The caller owns the PostgreSQL transaction, including account + link + outbox.
 export function registrationAuth(client: PoolClient, secret: string, baseURL: string) {
   return betterAuth({
@@ -23,7 +25,9 @@ export function registrationAuth(client: PoolClient, secret: string, baseURL: st
       requireEmailVerification: true,
       minPasswordLength: 8,
       maxPasswordLength: 16,
-      password: { hash: async (value) => hashPassword(passwordSchema.parse(value)) },
+      // RegistrationService validates the approved policy before calling the library.
+      // Unknown-account sign-in also hashes arbitrary incorrect credentials for timing parity.
+      password: { hash: hashPassword },
     },
     emailVerification: {
       sendOnSignUp: false,
@@ -37,5 +41,28 @@ export function registrationAuth(client: PoolClient, secret: string, baseURL: st
       defaultCookieAttributes: { httpOnly: true, secure: true, sameSite: 'lax' },
     },
     rateLimit: { enabled: false }, // Public admission is shared and transactional below.
+    plugins: [
+      {
+        id: 'managed-session-issuance',
+        endpoints: {
+          // Internal-only: the session service holds the account lock and authorizes rotation.
+          createManagedSession: createAuthEndpoint(
+            '/internal-managed-session',
+            {
+              method: 'POST',
+              body: z.object({ userId: z.string() }),
+            },
+            async (ctx) => {
+              const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
+              if (!user) throw new Error('Missing session owner');
+              const session = await ctx.context.internalAdapter.createSession(user.id);
+              if (!session) throw new Error('Session issuance failed');
+              await setSessionCookie(ctx, { user, session });
+              return { id: session.id };
+            },
+          ),
+        },
+      },
+    ],
   });
 }

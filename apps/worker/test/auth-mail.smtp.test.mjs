@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createDatabase } from '@tender/database';
 import nodemailer from 'nodemailer';
 import { SMTPServer } from 'smtp-server';
@@ -48,11 +48,7 @@ test(
         secure: false,
         ignoreTLS: true,
       });
-      const sql = await readFile(
-        new URL('../../../packages/database/migrations/0000_rainy_psynapse.sql', import.meta.url),
-        'utf8',
-      );
-      await database.pool.query(sql.replaceAll('"public".', `"${schema}".`));
+      await migrateTestSchema(database, schema);
       await database.pool
         .query(`INSERT INTO auth_user (id,name,email) VALUES ('smtp-user','','smtp@example.test');
       INSERT INTO auth_email_link (email,purpose,token_hash,user_id,expires_at) VALUES ('smtp@example.test','verification','smtp-hash','smtp-user',clock_timestamp()+interval '24 hours');

@@ -7,12 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel, FieldGroup, FieldError } from '@/components/ui/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  authAccepted,
-  authAccountAccessGuidance,
-  authEmailAcceptedSchema,
-  authEmailSchema,
-} from '@tender/contracts';
+import { authEmailAcceptedSchema, authEmailSchema } from '@tender/contracts';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { RetryCountdown } from '@/components/auth/retry-countdown';
@@ -56,7 +51,7 @@ export default function VerificationRequestPage() {
             result.success ? result.data.retryAfter : undefined,
           ),
         );
-        setMessage(authAccepted.message);
+        setMessage(messages.verificationAccepted);
       } else if (response.status === 429) {
         const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
         retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
@@ -113,7 +108,10 @@ export default function VerificationRequestPage() {
           </Alert>
         ) : null}
       </div>
-      <p className="text-sm leading-7 text-muted-foreground">{authAccountAccessGuidance}</p>
+      <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
+      <Button asChild variant="link">
+        <Link href="/signin">{messages.signin}</Link>
+      </Button>
       <Link href="/signup" className="py-3 underline">
         {messages.signup}
       </Link>

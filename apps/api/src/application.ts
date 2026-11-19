@@ -5,7 +5,10 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, type NestApplicationOptions } from '@nestjs/common';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
-export async function createApplication(options?: NestApplicationOptions) {
+export async function createApplication(
+  options?: NestApplicationOptions,
+  lifecycle: { shutdownHooks?: boolean } = {},
+) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, options);
   const trustedProxies =
     process.env.TRUSTED_PROXY_IPS?.split(',')
@@ -19,6 +22,6 @@ export async function createApplication(options?: NestApplicationOptions) {
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
-  app.enableShutdownHooks();
+  if (lifecycle.shutdownHooks !== false) app.enableShutdownHooks();
   return app;
 }

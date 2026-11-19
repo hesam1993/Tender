@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { authAccepted, authAccountAccessGuidance } from '@tender/contracts';
+import { authAccepted } from '@tender/contracts';
+const guidance =
+  'اگر حساب تأییدشده دارید، وارد شوید. برای تکمیل تأیید ایمیل می‌توانید پیوند تازه درخواست کنید. بازیابی رمز عبور هنوز در دسترس نیست.';
 
 test('Persian signup validates fields, focuses errors and toggles password visibility', async ({
   page,
@@ -11,8 +13,8 @@ test('Persian signup validates fields, focuses errors and toggles password visib
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fa-IR');
   await expect(page.getByRole('heading', { name: 'حساب خودت را بساز' })).toBeVisible();
-  await expect(page.getByText(authAccountAccessGuidance, { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
+  await expect(page.getByText(guidance, { exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
   await expect(page.locator('#email-error')).toBeVisible();
   await expect(page.locator('#email')).toHaveCSS('border-color', 'rgb(180, 35, 24)');
@@ -98,7 +100,7 @@ test('pending signup prevents repeats and accepted response offers generic guida
   await expect(page.getByRole('button', { name: 'در حال ارسال…' })).toBeDisabled();
   release();
   await expect(page.getByRole('heading', { name: 'ایمیل خود را بررسی کنید' })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText(authAccepted.message);
+  await expect(page.getByRole('status')).toContainText('اگر ایمیل شما تأیید شده است، وارد شوید.');
   expect(calls).toBe(1);
   const resend = page.getByRole('button', { name: 'درخواست دوبارهٔ ایمیل تأیید' });
   await expect(resend).toBeDisabled();
@@ -180,6 +182,6 @@ test('welcome links to usable signup and explains unavailable authentication fea
 }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'ساخت حساب' })).toHaveAttribute('href', '/signup');
-  await expect(page.getByText(authAccountAccessGuidance, { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
+  await expect(page.getByText(guidance, { exact: true })).toBeVisible();
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
 });

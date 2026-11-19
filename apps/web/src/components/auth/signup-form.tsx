@@ -4,13 +4,7 @@ import { messages } from '@/locales/fa-IR';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
-import {
-  authAccepted,
-  authAccountAccessGuidance,
-  authEmailAcceptedSchema,
-  passwordRequirements,
-  signupSchema,
-} from '@tender/contracts';
+import { authEmailAcceptedSchema, passwordRequirements, signupSchema } from '@tender/contracts';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { RetryCountdown } from './retry-countdown';
@@ -85,7 +79,7 @@ export function SignupForm() {
           ),
         );
         setAccepted(true);
-        setMessage(authAccepted.message);
+        setMessage(messages.verificationAccepted);
       } else if (response.status === 429) {
         const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
         retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
@@ -213,7 +207,10 @@ export function SignupForm() {
       <Button asChild variant="link" className="self-start">
         <Link href="/verification-request">{messages.requestVerification}</Link>
       </Button>
-      <p className="text-sm leading-7 text-muted-foreground">{authAccountAccessGuidance}</p>
+      <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
+      <Button asChild variant="link">
+        <Link href="/signin">{messages.signin}</Link>
+      </Button>
     </section>
   );
 }

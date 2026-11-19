@@ -25,8 +25,8 @@ test('a fresh browser confirms the link explicitly, prevents repeat submits and 
   release();
   await expect(page.getByRole('status')).toContainText('ایمیل تأیید شد');
   await expect(page).toHaveURL('/verify-email');
-  await expect(page.getByRole('status')).toContainText('ورود به حساب هنوز در دسترس نیست');
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('می‌توانید وارد حساب خود شوید');
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
   expect(await context.cookies()).toEqual([]);
   expect(calls).toBe(1);
 });
@@ -44,8 +44,8 @@ test('an invalid/expired/replaced/used link offers recovery and safe already-ver
     'href',
     '/verification-request',
   );
-  await expect(page.getByRole('status')).toContainText('ورود به حساب هنوز در دسترس نیست');
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('می‌توانید وارد حساب خود شوید');
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
   await expect(page).toHaveURL('/verify-email');
 });
 test('missing or malformed fragments show recovery without an API request', async ({ page }) => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createDatabase } from '@tender/database';
 import { authAccepted, authAccountAccessGuidance } from '@tender/contracts';
 import { createApplication } from '../dist/application.js';
@@ -35,11 +35,7 @@ test(
     });
     let app;
     try {
-      const migration = await readFile(
-        new URL('../../../packages/database/migrations/0000_rainy_psynapse.sql', import.meta.url),
-        'utf8',
-      );
-      await database.pool.query(migration.replaceAll('"public".', `"${schema}".`));
+      await migrateTestSchema(database, schema);
       app = await createApplication({ logger: false });
       await app.listen(0, '127.0.0.1');
       const base = await app.getUrl();

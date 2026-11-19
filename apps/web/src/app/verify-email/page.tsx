@@ -79,6 +79,19 @@ export default function VerifyEmailPage() {
           </Button>
         </>
       ) : null}
+      {done ? (
+        <>
+          <Button asChild>
+            <Link href="/signin">{messages.signin}</Link>
+          </Button>
+          <p className="text-sm leading-7 text-muted-foreground">
+            {messages.currentAccountGuidance}
+          </p>
+          <Button asChild variant="outline">
+            <Link href="/account">{messages.continueCurrentAccount}</Link>
+          </Button>
+        </>
+      ) : null}
       <Button asChild variant="ghost">
         <Link href="/">{messages.backHome}</Link>
       </Button>

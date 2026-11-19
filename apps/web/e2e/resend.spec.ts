@@ -59,7 +59,7 @@ test('verification-error recovery reaches the working form, preserves email afte
   await page.getByRole('link', { name: 'درخواست ایمیل تازه' }).click();
   await expect(page).toHaveURL('/verification-request');
   await expect(page.getByText(help, { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
   const email = page.getByLabel('ایمیل', { exact: true });
   await email.fill('recover@example.test');
   const submit = page.getByRole('button', { name: 'درخواست ایمیل تازه', exact: true });
@@ -68,7 +68,7 @@ test('verification-error recovery reaches the working form, preserves email afte
   await expect(email).toHaveValue('recover@example.test');
   await expect(submit).toBeEnabled();
   await submit.click();
-  await expect(page.getByRole('status')).toContainText(authAccepted.message);
+  await expect(page.getByRole('status')).toContainText('اگر ایمیل شما تأیید شده است، وارد شوید.');
   await expect(submit).toBeDisabled();
   expect(requests).toBe(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

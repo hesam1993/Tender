@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createDatabase } from '@tender/database';
 import { EmailVerificationService } from '../dist/auth/email-verification.service.js';
@@ -42,11 +42,7 @@ test(
         .email_verified;
     }
     try {
-      const sql = await readFile(
-        new URL('../../../packages/database/migrations/0000_rainy_psynapse.sql', import.meta.url),
-        'utf8',
-      );
-      await query(sql.replaceAll('"public".', `"${schema}".`));
+      await migrateTestSchema(database, schema);
       await t.test(
         'a valid link verifies its bound account only and never creates a session',
         async () => {
