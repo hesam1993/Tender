@@ -25,6 +25,7 @@ export interface SignOutStore {
   acknowledge(intent: SignOutIntent): Promise<void>;
   remember(context: SignOutContext): Promise<void>;
   signedIn(): Promise<void>;
+  invalidateReset(userId: string, incomingSessionInvalidated: boolean): Promise<void>;
 }
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
@@ -125,6 +126,15 @@ export const browserSignOutStore: SignOutStore = {
   remember: async (context) => {
     await update((state) => {
       state.context = context;
+    });
+  },
+  invalidateReset: async (userId, incomingSessionInvalidated) => {
+    await update((state) => {
+      if (state.context?.userId === userId || incomingSessionInvalidated) {
+        state.signedOut = true;
+        state.context = null;
+      }
+      // Every pending operation and the existing signed-out latch survive recovery.
     });
   },
   signedIn: async () => {

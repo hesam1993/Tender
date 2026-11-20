@@ -1,4 +1,5 @@
 import {
+  passwordResetResultSchema,
   signInResultSchema,
   signOutResultSchema,
   type SignOutContext,
@@ -7,6 +8,7 @@ import {
 import type { SignOutStore } from './sign-out-store';
 export type SignOutStatus = 'checking' | 'ready' | 'pending' | 'storage-error' | 'signed-out';
 export class SignOutBlocked extends Error {}
+export class ResetCommittedLocallyBlocked extends Error {}
 export interface CoordinatorDependencies {
   store: SignOutStore;
   exclusive: <T>(action: () => Promise<T>) => Promise<T>;
@@ -17,6 +19,7 @@ export interface CoordinatorDependencies {
 }
 export function createSignOutCoordinator(deps: CoordinatorDependencies) {
   let status: SignOutStatus = 'checking';
+  let resetInvalidation: { userId: string; incomingSessionInvalidated: boolean } | undefined;
   const volatile = new Map<string, SignOutIntent>();
   const set = (next: SignOutStatus) => {
     if (status !== next) {
@@ -32,7 +35,21 @@ export function createSignOutCoordinator(deps: CoordinatorDependencies) {
       throw new SignOutBlocked('Auth storage unavailable');
     }
   };
+  async function applyResetInvalidation() {
+    if (!resetInvalidation) return;
+    try {
+      await deps.store.invalidateReset(
+        resetInvalidation.userId,
+        resetInvalidation.incomingSessionInvalidated,
+      );
+      resetInvalidation = undefined;
+    } catch {
+      set('storage-error');
+      throw new ResetCommittedLocallyBlocked('Server reset committed; local invalidation pending');
+    }
+  }
   async function drain() {
+    await applyResetInvalidation();
     for (const intent of volatile.values()) {
       try {
         await deps.store.add(intent);
@@ -117,6 +134,53 @@ export function createSignOutCoordinator(deps: CoordinatorDependencies) {
         const after = await drain();
         if (after.signedOut) throw new SignOutBlocked('Signed out');
         return value;
+      }),
+    resetPassword: (action: () => Promise<Response>) =>
+      exclusive(async () => {
+        // Public proof authorization may proceed while logout is pending; never acknowledge it here.
+        await applyResetInvalidation();
+        await read();
+        let response: Response;
+        try {
+          response = await action();
+        } catch (error) {
+          // A lost acknowledgment can follow a real commit. Reauthorize every mounted reader.
+          deps.changed();
+          throw error;
+        }
+        if (response.ok) {
+          const result = passwordResetResultSchema.safeParse(
+            await response
+              .clone()
+              .json()
+              .catch(() => null),
+          );
+          if (result.success && result.data.status === 'reset') {
+            resetInvalidation = result.data;
+            // Invalidate mounted private readers before awaiting persistence.
+            set('checking');
+            deps.changed();
+            try {
+              await applyResetInvalidation();
+              const state = await read();
+              set(
+                state.pending.length || volatile.size
+                  ? 'pending'
+                  : state.signedOut
+                    ? 'signed-out'
+                    : 'ready',
+              );
+            } catch {
+              set('storage-error');
+              throw new ResetCommittedLocallyBlocked(
+                'Server reset committed; local state unavailable',
+              );
+            }
+          }
+        }
+        // Invalid/malformed replies can also hide a commit; hints never grant authority.
+        deps.changed();
+        return response;
       }),
     signIn: (action: () => Promise<Response>) =>
       exclusive(async () => {

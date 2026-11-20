@@ -61,7 +61,7 @@ test('recovery validates with focus/error correction and blocks duplicate pendin
   await page.getByRole('button', { name: button }).click();
   await expect(page.getByRole('button', { name: 'در حال ارسال…' })).toBeDisabled();
   await page.locator('form').dispatchEvent('submit');
-  expect(calls).toBe(1);
+  await expect.poll(() => calls).toBe(1);
   release();
   await expect(page.getByRole('status')).toContainText('اگر حسابی با این نشانی واجد شرایط باشد');
   await expect(page.getByRole('timer')).toContainText('۶۰');
