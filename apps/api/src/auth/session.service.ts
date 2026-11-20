@@ -86,6 +86,13 @@ export class SessionService {
       client.release();
     }
   }
+  // Recovery caller holds the account lock and rechecked proof in this same transaction.
+  async revokeAllForRecovery(client: PoolClient, userId: string) {
+    await client.query(
+      'UPDATE auth_session SET revoked_at=COALESCE(revoked_at,clock_timestamp()) WHERE user_id=$1',
+      [userId],
+    );
+  }
   // Internal contract for AUTH-06/08/09/10; no public mutation endpoint in AUTH-04.
   // Call inside withCurrent, or an explicitly authorized credential-recovery transaction.
   // Recovery must consume its proof and write credentials in the same transaction.

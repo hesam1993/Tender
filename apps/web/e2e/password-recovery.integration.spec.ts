@@ -5,8 +5,7 @@ import { deliverAuthMail } from '../../worker/dist/auth-mail.js';
 import { createAuthMailDelivery } from '../../worker/dist/auth-mail-transport.js';
 const actor = 'browser-session@example.test',
   other = 'browser-other@example.test';
-const heading = 'درخواست بازیابی رمز عبور',
-  button = 'درخواست ایمیل بازیابی';
+const button = 'درخواست ایمیل بازیابی';
 async function database() {
   if (!process.env.TEST_DATABASE_URL || !process.env.TENDER_E2E_SCHEMA_FILE)
     throw new Error('Isolated database required');
@@ -79,9 +78,9 @@ test('real request reaches durable worker mail, opens safely and preserves the s
     const requests: string[] = [];
     page.on('request', (r) => requests.push(r.url() + ' ' + (r.postData() ?? '')));
     await page.goto(url);
-    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'انتخاب رمز عبور تازه' })).toBeVisible();
     await expect(page).toHaveURL('/password/reset');
-    await expect(page.locator('input[type=password]')).toHaveCount(0);
+    await expect(page.locator('input[type=password]')).toHaveCount(2);
     await page.reload();
     expect(await snapshot(db)).toEqual(before);
     expect(
@@ -95,7 +94,10 @@ test('real request reaches durable worker mail, opens safely and preserves the s
     expect((await context.cookies()).filter((c) => c.name.endsWith('session_token'))).toEqual(
       cookies.filter((c) => c.name.endsWith('session_token')),
     );
-    expect(requests.some((r) => r.includes(token))).toBe(false);
+    expect(requests.filter((r) => r.includes(token))).toHaveLength(1);
+    expect(requests.find((r) => r.includes(token))).toContain(
+      '/api/v1/auth/password-reset-checks ',
+    );
     expect(
       await page.evaluate(() =>
         JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]),
@@ -163,6 +165,8 @@ test('public recovery works during pending logout without unlocking or clearing 
     const state = await snapshot(db);
     await page.goto('/password/reset#' + 'A'.repeat(43));
     await expect(page).toHaveURL('/password/reset');
+    await expect(page.getByRole('status')).toContainText('این پیوند معتبر نیست');
+    await page.getByRole('button', { name: button, exact: true }).click();
     await page.getByLabel('ایمیل', { exact: true }).fill(other);
     await page.getByRole('button', { name: button }).click();
     await expect(page.getByRole('status')).toContainText('اگر حسابی با این نشانی واجد شرایط باشد');

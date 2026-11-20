@@ -1,5 +1,7 @@
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const authMessages = {
+  passwordConfirmation: 'رمز عبور و تکرار آن باید یکسان باشند.',
+  passwordUnchanged: 'رمز عبور تازه باید با رمز عبور فعلی متفاوت باشد.',
   passwordRecoveryAccepted:
     'اگر حسابی با این نشانی واجد شرایط باشد، راهنمای بازیابی ارسال می‌شود. صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. درخواست یا باز کردن ایمیل، رمز عبور را تغییر نمی‌دهد.',
   passwordRequirements:

@@ -46,6 +46,30 @@ export function registrationAuth(client: PoolClient, secret: string, baseURL: st
       {
         id: 'managed-session-issuance',
         endpoints: {
+          // Unmounted operation: caller has locked and authorized the exact canonical credential.
+          replaceRecoveryCredential: createAuthEndpoint(
+            '/internal-recovery-credential',
+            {
+              method: 'POST',
+              body: z.object({
+                userId: z.string(),
+                hash: z.string(),
+                password: z.string(),
+                currentHash: z.string(),
+              }),
+            },
+            async (ctx) => {
+              if (
+                await ctx.context.password.verify({
+                  password: ctx.body.password,
+                  hash: ctx.body.currentHash,
+                })
+              )
+                return { unchanged: true };
+              await ctx.context.internalAdapter.updatePassword(ctx.body.userId, ctx.body.hash);
+              return { unchanged: false };
+            },
+          ),
           logoutCookies: createAuthEndpoint(
             '/internal-logout-cookies',
             {

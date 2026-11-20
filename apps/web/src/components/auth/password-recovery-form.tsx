@@ -1,7 +1,7 @@
 'use client';
 import { messages } from '@/locales/fa-IR';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,21 +12,6 @@ import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { RetryCountdown } from '@/components/auth/retry-countdown';
 export function PasswordRecoveryForm() {
-  useEffect(() => {
-    // Passive URL hygiene only; AUTH-08 owns reading/consuming a reset token.
-    const cleanUrl = () => {
-      if (window.location.hash || window.location.search)
-        window.history.replaceState(window.history.state, '', window.location.pathname);
-    };
-    cleanUrl();
-    // An email can open this already-mounted page through same-document hash navigation.
-    window.addEventListener('hashchange', cleanUrl);
-    window.addEventListener('popstate', cleanUrl);
-    return () => {
-      window.removeEventListener('hashchange', cleanUrl);
-      window.removeEventListener('popstate', cleanUrl);
-    };
-  }, []);
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
@@ -99,7 +84,6 @@ export function PasswordRecoveryForm() {
                 setEmail(event.target.value);
                 if (emailError) validateEmail(event.target.value);
               }}
-              onBlur={(event) => validateEmail(event.target.value)}
               aria-invalid={Boolean(emailError)}
               aria-describedby={emailError ? 'email-error' : undefined}
               disabled={pending}

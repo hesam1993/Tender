@@ -102,3 +102,29 @@ export const signOutIntentSchema = signOutContextSchema
   .strict();
 export type SignOutIntent = z.infer<typeof signOutIntentSchema>;
 export const signOutResultSchema = signOutIntentSchema.extend({ status: z.literal('signed-out') });
+
+// Owned recovery endpoints accept no caller-selected identity, purpose or redirect.
+export const passwordResetCheckSchema = z.object({ token: emailVerificationTokenSchema }).strict();
+export const passwordResetSchema = passwordResetCheckSchema
+  .extend({
+    newPassword: passwordSchema,
+    confirmPassword: passwordSchema,
+  })
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    path: ['confirmPassword'],
+    message: authMessages.passwordConfirmation,
+  });
+export const passwordResetCheckResultSchema = z.object({ valid: z.boolean() }).strict();
+export const passwordResetResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('invalid') }).strict(),
+  z.object({ status: z.literal('unchanged') }).strict(),
+  z
+    .object({
+      status: z.literal('reset'),
+      destination: z.literal('/signin'),
+      userId: z.string().min(1).max(128),
+      incomingSessionInvalidated: z.boolean(),
+    })
+    .strict(),
+]);
+export type PasswordResetResult = z.infer<typeof passwordResetResultSchema>;

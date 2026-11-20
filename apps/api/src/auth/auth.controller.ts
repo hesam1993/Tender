@@ -3,6 +3,7 @@ import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/comm
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { emailVerificationRequestSchema } from '@tender/contracts';
+import { PasswordResetService } from './password-reset.service.js';
 import { PasswordRecoveryService } from './password-recovery.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { RegistrationService, AuthRateLimit } from './registration.service.js';
@@ -13,6 +14,7 @@ export class AuthController {
     @Inject(RegistrationService) private readonly registration: RegistrationService,
     @Inject(EmailVerificationService) private readonly verification: EmailVerificationService,
     @Inject(PasswordRecoveryService) private readonly recovery: PasswordRecoveryService,
+    @Inject(PasswordResetService) private readonly reset: PasswordResetService,
   ) {}
   private async respond(req: Request, res: Response, action: () => Promise<unknown>) {
     res.setHeader('Cache-Control', 'no-store');
@@ -35,6 +37,21 @@ export class AuthController {
       console.error('Authentication operation failed. Check database/service availability.');
       return res.status(503).json({ message: messages.connectionFailed });
     }
+  }
+  @Post('password-reset-checks')
+  checkReset(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(req, res, () => this.reset.inspect(body));
+  }
+  @Post('password-resets')
+  resetPassword(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(req, res, async () => {
+      const result = await this.reset.submit(
+        body,
+        new Headers({ cookie: req.headers.cookie ?? '' }),
+      );
+      if (result.cookies.length) res.setHeader('Set-Cookie', result.cookies);
+      return result.data;
+    });
   }
   @Post('sign-up')
   @HttpCode(202)

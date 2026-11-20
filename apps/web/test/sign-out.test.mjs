@@ -42,6 +42,13 @@ function fixture() {
       check();
       state.context = context;
     },
+    invalidateReset: async (userId, incoming) => {
+      check();
+      if (state.context?.userId === userId || incoming) {
+        state.signedOut = true;
+        state.context = null;
+      }
+    },
     signedIn: async () => {
       check();
       state.signedOut = false;
@@ -223,4 +230,65 @@ test('missing cross-tab coordination fails closed with retryable storage feedbac
   await coordinator.probe();
   assert.equal(f.sent.length, 1);
   assert.equal(coordinator.status(), 'signed-out');
+});
+
+const resetResponse = (userId = 'actor', incomingSessionInvalidated = true) =>
+  new Response(
+    JSON.stringify({ status: 'reset', destination: '/signin', userId, incomingSessionInvalidated }),
+  );
+test('public reset preserves pending logout and latches while targeting only the proof owner', async () => {
+  const f = fixture();
+  f.offline(true);
+  await assert.rejects(f.coordinator.begin(origin));
+  const before = structuredClone(f.state.pending);
+  await f.coordinator.resetPassword(async () => resetResponse());
+  assert.deepEqual(f.state.pending, before);
+  assert.equal(f.state.signedOut, true);
+  assert.equal(f.state.context, null);
+  assert.equal(f.coordinator.status(), 'pending');
+  const b = fixture();
+  await b.coordinator.resetPassword(async () => resetResponse('other', false));
+  assert.equal(b.state.signedOut, false);
+  assert.deepEqual(b.state.context, origin);
+  b.state.signedOut = true;
+  await b.coordinator.resetPassword(async () => resetResponse('other', false));
+  assert.equal(b.state.signedOut, true);
+});
+test('cookie-changing reset serializes with sign-in and fails closed on storage loss', async () => {
+  const f = fixture(),
+    gate = deferred(),
+    entered = deferred();
+  const reset = f.coordinator.resetPassword(async () => {
+    entered.resolve();
+    await gate.promise;
+    return resetResponse();
+  });
+  await entered.promise;
+  let called = false;
+  const login = f.coordinator.signIn(async () => {
+    called = true;
+    return new Response(JSON.stringify({ status: 'signed-in', destination: '/account' }));
+  });
+  assert.equal(called, false);
+  gate.resolve();
+  await Promise.all([reset, login]);
+  assert.equal(called, true);
+  assert.equal(f.state.signedOut, false);
+  f.storage(true);
+  await assert.rejects(
+    f.coordinator.resetPassword(async () => assert.fail('sent without storage')),
+  );
+  f.storage(false);
+  await assert.rejects(
+    f.coordinator.resetPassword(async () => {
+      f.storage(true);
+      return resetResponse();
+    }),
+  );
+  await assert.rejects(
+    f.coordinator.access(async () => assert.fail('access after local invalidation failure')),
+  );
+  f.storage(false);
+  await f.coordinator.probe();
+  assert.equal(f.state.signedOut, true);
 });
