@@ -86,6 +86,14 @@ export class SessionService {
       client.release();
     }
   }
+  // Caller holds the account lock and authorized exact installation-bound targets.
+  async revokeBoundSessions(client: PoolClient, userId: string, ids: string[]) {
+    await client.query(
+      `UPDATE auth_session SET revoked_at=COALESCE(revoked_at,clock_timestamp())
+      WHERE user_id=$1 AND id=ANY($2::text[])`,
+      [userId, ids],
+    );
+  }
   // Recovery caller holds the account lock and rechecked proof in this same transaction.
   async revokeAllForRecovery(client: PoolClient, userId: string) {
     await client.query(

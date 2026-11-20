@@ -5,6 +5,7 @@ import { SignInService } from './sign-in.service.js';
 import { SessionService, SessionUnauthorized } from './session.service.js';
 import { AuthRateLimit } from './registration.service.js';
 import { ZodError } from 'zod';
+import { PasswordChangeService } from './password-change.service.js';
 import { SignOutService } from './sign-out.service.js';
 
 @Controller('auth')
@@ -13,6 +14,7 @@ export class SessionController {
     @Inject(SignInService) private readonly signIn: SignInService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(SignOutService) private readonly signOut: SignOutService,
+    @Inject(PasswordChangeService) private readonly passwordChange: PasswordChangeService,
   ) {}
   private headers(req: Request) {
     return new Headers({ cookie: req.headers.cookie ?? '' });
@@ -58,6 +60,20 @@ export class SessionController {
         status: result.status,
         destination: result.status === 'signed-in' ? result.destination : '/verification-request',
       });
+    });
+  }
+  @Post('password-changes')
+  changePassword(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (!this.allowed(req, res)) return;
+      const result = await this.passwordChange.submit(
+        body,
+        this.headers(req),
+        req.ip ?? req.socket.remoteAddress ?? 'unknown',
+        req.headers['user-agent'],
+      );
+      if (result.cookies.length) res.setHeader('Set-Cookie', result.cookies);
+      return res.status(result.data.status === 'session-changed' ? 409 : 200).json(result.data);
     });
   }
   @Post('sign-out-context')

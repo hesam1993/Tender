@@ -130,6 +130,9 @@ export default function AccountPage() {
           </p>
           <p>{messages.accountVerified}</p>
           <p className="leading-8 text-muted-foreground">{messages.accountFeaturesUnavailable}</p>
+          <Button asChild variant="outline">
+            <Link href="/settings/password">{messages.changePassword}</Link>
+          </Button>
           <Button variant="outline" onClick={() => void logout()}>
             {messages.signOut}
           </Button>

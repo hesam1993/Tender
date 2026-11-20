@@ -128,3 +128,32 @@ export const passwordResetResultSchema = z.discriminatedUnion('status', [
     .strict(),
 ]);
 export type PasswordResetResult = z.infer<typeof passwordResetResultSchema>;
+
+// Session IDs are rejection-only stale-form guards; signed cookies remain the authority.
+export const passwordChangeSchema = z
+  .object({
+    currentPassword: z.string().max(1024),
+    newPassword: passwordSchema,
+    confirmPassword: passwordSchema,
+    expectedSessionId: z.string().min(1).max(128),
+  })
+  .strict()
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    path: ['confirmPassword'],
+    message: authMessages.passwordConfirmation,
+  });
+export const passwordChangeResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('incorrect-current') }).strict(),
+  z.object({ status: z.literal('unchanged') }).strict(),
+  z.object({ status: z.literal('session-changed') }).strict(),
+  z
+    .object({
+      status: z.literal('changed'),
+      destination: z.literal('/account'),
+      previousSessionId: z.string().min(1).max(128),
+      session: currentAccountSchema.shape.session,
+      context: signOutContextSchema,
+    })
+    .strict(),
+]);
+export type PasswordChangeResult = z.infer<typeof passwordChangeResultSchema>;

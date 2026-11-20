@@ -1,5 +1,7 @@
 import {
   passwordResetResultSchema,
+  passwordChangeResultSchema,
+  type CurrentAccount,
   signInResultSchema,
   signOutResultSchema,
   type SignOutContext,
@@ -9,6 +11,8 @@ import type { SignOutStore } from './sign-out-store';
 export type SignOutStatus = 'checking' | 'ready' | 'pending' | 'storage-error' | 'signed-out';
 export class SignOutBlocked extends Error {}
 export class ResetCommittedLocallyBlocked extends Error {}
+export class PasswordChangeSessionChanged extends Error {}
+export class PasswordChangeCommittedBlocked extends Error {}
 export interface CoordinatorDependencies {
   store: SignOutStore;
   exclusive: <T>(action: () => Promise<T>) => Promise<T>;
@@ -134,6 +138,80 @@ export function createSignOutCoordinator(deps: CoordinatorDependencies) {
         const after = await drain();
         if (after.signedOut) throw new SignOutBlocked('Signed out');
         return value;
+      }),
+    changePassword: (
+      expected: SignOutContext,
+      load: () => Promise<{ account: CurrentAccount; context: SignOutContext } | null>,
+      action: () => Promise<Response>,
+    ) =>
+      exclusive(async () => {
+        const before = await drain();
+        if (before.signedOut) throw new SignOutBlocked('Signed out');
+        const current = await load();
+        if (
+          !current ||
+          current.context.userId !== expected.userId ||
+          current.context.sessionId !== expected.sessionId ||
+          current.context.installationId !== expected.installationId
+        )
+          throw new PasswordChangeSessionChanged('Form session changed');
+        // Ensure storage works before sending; never clear a pending intent or signed-out latch.
+        try {
+          await deps.store.remember(current.context);
+        } catch {
+          set('storage-error');
+          throw new SignOutBlocked('Auth storage unavailable');
+        }
+        const admitted = await drain();
+        if (admitted.signedOut) throw new SignOutBlocked('Signed out');
+        let committed = false;
+        try {
+          const response = await action();
+          const result = passwordChangeResultSchema.parse(await response.json());
+          if (!response.ok && !(response.status === 409 && result.status === 'session-changed'))
+            throw new Error('Password change unavailable');
+          committed = result.status === 'changed';
+          if (result.status === 'changed' || result.status === 'session-changed') deps.changed();
+          if (
+            result.status === 'changed' &&
+            (result.previousSessionId !== expected.sessionId ||
+              result.session.id === expected.sessionId ||
+              result.context.sessionId !== result.session.id ||
+              result.context.userId !== expected.userId ||
+              result.context.installationId !== expected.installationId)
+          )
+            throw new Error('Mismatched rotation acknowledgment');
+          const state = await drain();
+          if (state.signedOut) throw new SignOutBlocked('Signed out');
+          if (result.status === 'changed') {
+            const fresh = await load();
+            if (
+              !fresh ||
+              fresh.context.sessionId !== result.session.id ||
+              fresh.context.userId !== expected.userId ||
+              fresh.context.installationId !== expected.installationId
+            )
+              throw new Error('Rotated session unavailable');
+            try {
+              await deps.store.remember(fresh.context);
+            } catch {
+              set('storage-error');
+              throw new SignOutBlocked('Auth storage unavailable');
+            }
+            const after = await drain();
+            if (after.signedOut) throw new SignOutBlocked('Signed out');
+          }
+          return result;
+        } catch (error) {
+          deps.changed();
+          if (committed)
+            throw new PasswordChangeCommittedBlocked(
+              'Server change committed; restoration blocked',
+            );
+          // An unconfirmed response can still have committed. Pending logout remains authoritative.
+          await drain();
+          throw error;
+        }
       }),
     resetPassword: (action: () => Promise<Response>) =>
       exclusive(async () => {

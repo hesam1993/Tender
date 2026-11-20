@@ -7,6 +7,7 @@ import { RegistrationService } from './registration.service.js';
 import { SignInService } from './sign-in.service.js';
 import { SessionService } from './session.service.js';
 import { SessionController } from './session.controller.js';
+import { PasswordChangeService } from './password-change.service.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { SignOutService } from './sign-out.service.js';
 const DATABASE = Symbol('auth-database');
@@ -61,6 +62,16 @@ class DatabaseLifecycle implements OnApplicationShutdown {
       useFactory: (database: ReturnType<typeof createDatabase>, sessions: SessionService) =>
         new PasswordResetService(
           database,
+          sessions,
+          process.env.BETTER_AUTH_SECRET!,
+          process.env.PUBLIC_APP_ORIGIN!,
+        ),
+    },
+    {
+      provide: PasswordChangeService,
+      inject: [SessionService, RegistrationService],
+      useFactory: (sessions: SessionService) =>
+        new PasswordChangeService(
           sessions,
           process.env.BETTER_AUTH_SECRET!,
           process.env.PUBLIC_APP_ORIGIN!,
