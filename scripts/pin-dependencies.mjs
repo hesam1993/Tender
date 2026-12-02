@@ -16,7 +16,9 @@ for (const directory of directories) {
   for (const group of ['dependencies', 'devDependencies']) {
     for (const [name, specifier] of Object.entries(manifest[group] ?? {})) {
       if (specifier.startsWith('workspace:')) continue;
-      const installed = JSON.parse(await readFile(resolve(directory, 'node_modules', name, 'package.json'), 'utf8'));
+      const installed = JSON.parse(
+        await readFile(resolve(directory, 'node_modules', name, 'package.json'), 'utf8'),
+      );
       if (!installed.version) throw new Error(`Missing resolved version for ${name}`);
       manifest[group][name] = installed.version;
     }
@@ -24,5 +26,6 @@ for (const directory of directories) {
   updates.push({ file, manifest });
 }
 // Validate every package before writing any manifests.
-for (const { file, manifest } of updates) await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
+for (const { file, manifest } of updates)
+  await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
 console.info(`Pinned resolved dependency versions in ${updates.length} workspace manifests.`);

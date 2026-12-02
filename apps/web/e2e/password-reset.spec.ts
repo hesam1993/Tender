@@ -63,7 +63,7 @@ test('reset policy/confirmation, password managers, show-hide, duplicate protect
     '/signin',
   );
   await page.screenshot({
-    path: `/private/tmp/tender-reset-success-${info.project.name}.png`,
+    path: info.outputPath('tender-reset-success.png'),
     fullPage: true,
   });
   expect(errors).toEqual([]);
@@ -89,7 +89,7 @@ test('fragment replacement rejects stale inspections, no-token navigation/reload
   release();
   await fill(page);
   await page.screenshot({
-    path: `/private/tmp/tender-reset-form-${info.project.name}.png`,
+    path: info.outputPath('tender-reset-form.png'),
     fullPage: true,
   });
   const stored = await page.evaluate(() =>

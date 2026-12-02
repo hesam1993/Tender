@@ -1,26 +1,26 @@
 /* Generated from designs/system/tokens.json. */
-@import "tailwindcss";
+@import 'tailwindcss';
 :root {
-  --background: #FFFFFF;
-  --foreground: #163D30;
-  --primary: #D7F56A;
-  --primary-foreground: #163D30;
-  --secondary: #F5F8F4;
-  --secondary-foreground: #163D30;
-  --muted: #F5F8F4;
-  --muted-foreground: #65736B;
-  --accent: #F5F8F4;
-  --accent-foreground: #163D30;
-  --border: #DCE3DD;
-  --input: #65736B;
-  --ring: #235B43;
-  --destructive: #B42318;
-  --destructive-foreground: #FFFFFF;
-  --destructive-surface: #FEF3F2;
-  --popover: #FFFFFF;
-  --popover-foreground: #163D30;
-  --card: #FFFFFF;
-  --card-foreground: #163D30;
+  --background: #ffffff;
+  --foreground: #163d30;
+  --primary: #d7f56a;
+  --primary-foreground: #163d30;
+  --secondary: #f5f8f4;
+  --secondary-foreground: #163d30;
+  --muted: #f5f8f4;
+  --muted-foreground: #65736b;
+  --accent: #f5f8f4;
+  --accent-foreground: #163d30;
+  --border: #dce3dd;
+  --input: #65736b;
+  --ring: #235b43;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --destructive-surface: #fef3f2;
+  --popover: #ffffff;
+  --popover-foreground: #163d30;
+  --card: #ffffff;
+  --card-foreground: #163d30;
   --radius: 0.5rem;
 }
 @theme inline {
@@ -50,6 +50,10 @@
   --radius-sm: 0.25rem;
 }
 @layer base {
-  body { @apply bg-background font-sans text-foreground; }
-  * { @apply border-border; }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+  * {
+    @apply border-border;
+  }
 }
