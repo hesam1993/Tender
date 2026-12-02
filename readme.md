@@ -38,14 +38,15 @@ Set the result as `BETTER_AUTH_SECRET` in `apps/api/.env`. Keep actual environme
 
 The default browser address is `http://127.0.0.1:3000`. Keep `PUBLIC_APP_ORIGIN` in the API environment aligned with the address you open. The browser uses the frontend's same-origin `/api/v1` proxy; `API_INTERNAL_URL` points to the API on port 3001.
 
-Start the database, build the shared packages, apply the committed migrations, and start the apps:
+After the one-time setup above, run the entire local application with one command:
 
 ```sh
-pnpm infra:up
-pnpm --filter './packages/*' build
-pnpm db:migrate
-pnpm dev
+pnpm dev:all
 ```
+
+`dev:all` installs dependencies from the frozen lockfile, starts the development database and waits up to 60 seconds for its health check, applies committed migrations, then runs `pnpm dev` to build shared packages and launch the web app, API and worker. If installation, database readiness or migration fails, application startup stops with an error. Re-running the command reuses the database volume and migration ledger. It preserves your environment files; Docker must be running and the environment/secret setup above must already be complete.
+
+Press Ctrl+C to stop the development processes. The database stays available with its data preserved; use `pnpm infra:down` to stop it.
 
 Open `http://127.0.0.1:3000`. The API liveness endpoint is `http://127.0.0.1:3001/api/v1/health/live`. Rebuild shared packages after changing their source.
 
@@ -56,7 +57,8 @@ The database listens on loopback port 5432 and uses a persistent Docker volume. 
 ## Common commands
 
 ```sh
-pnpm dev                       # Build shared packages and start all apps
+pnpm dev:all                   # Install, wait for database, migrate, and start all apps
+pnpm dev                       # Start apps after prerequisites are already ready
 pnpm build                     # Build the workspace
 pnpm typecheck
 pnpm lint
