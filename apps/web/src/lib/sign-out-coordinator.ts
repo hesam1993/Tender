@@ -1,5 +1,8 @@
 import {
   currentAccountSchema,
+  sessionInventorySchema,
+  sessionRevocationResultSchema,
+  type SessionRevocation,
   signOutContextSchema,
   type CurrentAccount,
   type passwordChangeSchema,
@@ -8,7 +11,12 @@ import {
 import type { z } from 'zod';
 import { browserSignOutStore, persistEmergencySignOut } from './sign-out-store';
 import { announceSessionChange } from './session-lifecycle';
-import { createSignOutCoordinator, SignOutBlocked } from './sign-out-machine';
+import {
+  createSignOutCoordinator,
+  SignOutBlocked,
+  SessionManagementSessionChanged,
+} from './sign-out-machine';
+export { SessionManagementSessionChanged } from './sign-out-machine';
 export { SignOutBlocked } from './sign-out-machine';
 export const signOutStateEvent = 'tender:sign-out-state';
 async function post(path: string, body: unknown, signal?: AbortSignal, awaitSettlement = false) {
@@ -73,4 +81,59 @@ export async function changeCurrentPassword(
       return post('password-changes', data, undefined, true);
     },
   );
+}
+
+export async function listManagedSessions(
+  context: SignOutContext,
+  after: string | undefined,
+  signal: AbortSignal,
+) {
+  return signOutCoordinator.withSession(
+    context,
+    () => readCurrentAccount(false, signal),
+    async () => {
+      const query = new URLSearchParams({
+        expectedSessionId: context.sessionId,
+        ...(after ? { after } : {}),
+      });
+      const response = await fetch(`/api/v1/auth/sessions?${query}`, { cache: 'no-store', signal });
+      if (response.status === 401 || response.status === 409)
+        throw new SessionManagementSessionChanged('Session changed');
+      if (!response.ok) throw new Error('Session inventory unavailable');
+      const result = sessionInventorySchema.parse(await response.json());
+      if (result.actor.userId !== context.userId || result.actor.sessionId !== context.sessionId)
+        throw new SessionManagementSessionChanged('Inventory actor changed');
+      return result;
+    },
+  );
+}
+export async function revokeManagedSessions(target: SessionRevocation, context: SignOutContext) {
+  let sent = false;
+  try {
+    return await signOutCoordinator.withSession(
+      context,
+      () => readCurrentAccount(false, AbortSignal.timeout(20000)),
+      async () => {
+        sent = true;
+        const response = await post('session-revocations', target, undefined, true);
+        if (response.status === 401 || response.status === 409)
+          throw new SessionManagementSessionChanged('Session changed');
+        if (!response.ok) throw new Error('Session revocation unavailable');
+        const result = sessionRevocationResultSchema.parse(await response.json());
+        if (
+          result.status !== 'revoked' ||
+          result.actor.userId !== context.userId ||
+          result.actor.sessionId !== context.sessionId ||
+          result.target.expectedSessionId !== context.sessionId ||
+          result.target.mode !== target.mode ||
+          (target.mode === 'one' &&
+            (result.target.mode !== 'one' || result.target.sessionId !== target.sessionId))
+        )
+          throw new Error('Unconfirmed revocation');
+        return result;
+      },
+    );
+  } finally {
+    if (sent) announceSessionChange();
+  }
 }

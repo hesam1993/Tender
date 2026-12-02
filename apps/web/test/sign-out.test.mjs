@@ -432,3 +432,79 @@ test('malformed/lost change acknowledgment invalidates readers without inventing
     assert.equal(f.state.pending.length, 0);
   }
 });
+
+test('session settings rejects stale actors and pending logout before sending another-session operations', async () => {
+  const f = fixture();
+  const load = async () => ({
+    account: { user: { id: origin.userId }, session: { id: origin.sessionId } },
+    context: origin,
+  });
+  let sends = 0;
+  assert.equal(
+    await f.coordinator.withSession(origin, load, async () => {
+      sends++;
+      return 'listed';
+    }),
+    'listed',
+  );
+  const switched = { ...origin, sessionId: 'new-session' };
+  await assert.rejects(
+    f.coordinator.withSession(
+      origin,
+      async () => ({ context: switched }),
+      async () => {
+        sends++;
+      },
+    ),
+  );
+  assert.equal(sends, 1);
+  f.state.signedOut = true;
+  await assert.rejects(
+    f.coordinator.withSession(origin, load, async () => {
+      sends++;
+    }),
+    SignOutBlocked,
+  );
+  assert.equal(sends, 1);
+});
+
+test('session settings waits for settlement, blocks restoration after queued logout and preserves storage failures', async () => {
+  const f = fixture(),
+    gate = deferred(),
+    entered = deferred();
+  const load = async () => ({
+    account: { user: { id: origin.userId }, session: { id: origin.sessionId } },
+    context: origin,
+  });
+  const operation = f.coordinator.withSession(origin, load, async () => {
+    entered.resolve();
+    await gate.promise;
+    return 'private list';
+  });
+  await entered.promise;
+  const logout = f.coordinator.begin(origin);
+  assert.equal(f.coordinator.status(), 'pending');
+  gate.resolve();
+  await assert.rejects(operation, SignOutBlocked);
+  await logout;
+  assert.equal(f.state.signedOut, true);
+  assert.equal(f.sent.length, 1);
+  const g = fixture();
+  g.storage(true);
+  await assert.rejects(
+    g.coordinator.withSession(origin, load, async () => assert.fail('must not send')),
+    SignOutBlocked,
+  );
+  const h = fixture();
+  let reads = 0;
+  await assert.rejects(
+    h.coordinator.withSession(
+      origin,
+      async () => {
+        reads++;
+        return reads === 1 ? await load() : { context: { ...origin, userId: 'new-owner' } };
+      },
+      async () => 'old account list',
+    ),
+  );
+});

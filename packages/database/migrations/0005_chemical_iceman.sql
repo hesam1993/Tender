@@ -1,0 +1,1 @@
+CREATE INDEX "auth_session_owner_id" ON "auth_session" USING btree ("user_id","id");

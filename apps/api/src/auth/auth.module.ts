@@ -1,3 +1,4 @@
+import { SessionManagementService } from './session-management.service.js';
 import { Module, Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { createDatabase } from '@tender/database';
 import { PasswordRecoveryService } from './password-recovery.service.js';
@@ -76,6 +77,11 @@ class DatabaseLifecycle implements OnApplicationShutdown {
           process.env.BETTER_AUTH_SECRET!,
           process.env.PUBLIC_APP_ORIGIN!,
         ),
+    },
+    {
+      provide: SessionManagementService,
+      inject: [SessionService],
+      useFactory: (sessions: SessionService) => new SessionManagementService(sessions),
     },
     DatabaseLifecycle,
     ...[SignInService, SessionService].map((service) => ({
