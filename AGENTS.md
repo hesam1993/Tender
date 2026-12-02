@@ -11,7 +11,13 @@ Track epics and stories in GitHub Issues for `hesam1993/Tender`.
 Before starting any issue, assign it to `hesam1993` and update its GitHub
 status to In progress. At the end, update its actual status and check each
 acceptance criterion that has been verified as satisfied.
-See `docs/agents/issue-tracker.md`.
+Create dedicated branches only for features and bugs, linked in the
+GitHub issue’s Development section; epics have no branches. Verify the
+branch link when resuming feature or bug work. When ready, open a linked
+pull request targeting `develop`. Before every push, fetch and rebase the
+branch onto the latest `origin/develop`; resolve conflicts and rerun affected
+checks before publishing.
+Read `docs/agents/issue-tracker.md` when creating or resuming tracked work.
 
 ### Triage labels
 
