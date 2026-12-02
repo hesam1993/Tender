@@ -49,6 +49,7 @@ export function SessionSettings() {
     busy = useRef(false);
   const confirmButton = useRef<HTMLButtonElement | null>(null),
     trigger = useRef<HTMLButtonElement | null>(null);
+  const restoreFocus = useRef(false);
   const router = useRouter();
   function hide() {
     epoch.current++;
@@ -97,8 +98,8 @@ export function SessionSettings() {
     setMessage('');
   }
   function cancel() {
+    restoreFocus.current = true;
     setSelection(null);
-    trigger.current?.focus();
   }
   async function confirm() {
     if (!selection || !context || busy.current) return;
@@ -146,6 +147,10 @@ export function SessionSettings() {
   }
   useEffect(() => {
     if (selection) confirmButton.current?.focus();
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      trigger.current?.focus();
+    }
   }, [selection]);
   useEffect(() => {
     void load(undefined, true);
@@ -160,6 +165,9 @@ export function SessionSettings() {
       if (['pending', 'storage-error', 'signed-out'].includes(state)) {
         hide();
         setStatus(state === 'signed-out' ? 'unauthorized' : 'locked');
+      } else if (state === 'ready') {
+        // Recovery enables an explicit authoritative retry; it never restores private data.
+        setStatus((current) => (current === 'locked' ? 'unavailable' : current));
       }
     };
     const pageHide = () => {

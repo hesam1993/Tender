@@ -86,6 +86,7 @@ test('real session inventory, explicit other-session confirmation, immediate rev
     await expect(page.getByRole('button', { name: 'تأیید', exact: true })).toBeFocused();
     expect((await remote.get('/api/v1/auth/current-session')).status()).toBe(200);
     await page.getByRole('button', { name: 'انصراف', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'پایان نشست', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'پایان نشست', exact: true }).click();
     await page.getByRole('button', { name: 'تأیید', exact: true }).click();
     await expect(page.getByText('نشست انتخاب‌شده پایان یافت.', { exact: true })).toBeVisible();
@@ -334,9 +335,17 @@ test('coordination failure blocks mutation and pagehide clears the private sessi
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
   );
   await expect(page.getByText('این نشست', { exact: true })).toBeVisible();
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined }),
-  );
+  await page.evaluate(() => {
+    const locks = navigator.locks;
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+    window.addEventListener(
+      'auth10:restore-locks',
+      () => {
+        Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+      },
+      { once: true },
+    );
+  });
   let writes = 0;
   page.on('request', (req) => {
     if (req.url().endsWith('/session-revocations')) writes++;
@@ -348,4 +357,12 @@ test('coordination failure blocks mutation and pagehide clears the private sessi
   ).toBeVisible();
   expect(writes).toBe(0);
   expect((await page.request.get('/api/v1/auth/current-session')).status()).toBe(200);
+  await page.evaluate(() => window.dispatchEvent(new Event('auth10:restore-locks')));
+  await page.getByRole('button', { name: 'تلاش دوباره برای خروج', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'بررسی دوبارهٔ نشست‌ها', exact: true }),
+  ).toBeEnabled();
+  await page.getByRole('button', { name: 'بررسی دوبارهٔ نشست‌ها', exact: true }).click();
+  await expect(page.getByText('این نشست', { exact: true })).toBeVisible();
+  expect(writes).toBe(0);
 });
