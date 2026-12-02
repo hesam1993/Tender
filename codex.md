@@ -4,7 +4,7 @@
 
 Tender primarily serves Persian-speaking players in Iran. It is an RTL-first, mobile-first progressive web application (PWA) for tennis players to discover compatible nearby partners, match through mutual interest, chat, and arrange games.
 
-The repository contains design exports, a story backlog, and a prepared Next.js/NestJS/pnpm workspace scaffold. Dependencies are now installed and pinned. Compilation, type checks, and lint pass (the web build uses a Webpack fallback inside the restricted agent sandbox); no feature implementation is implied. See [development setup](docs/development.md) for the exact status. See [Readme.md](Readme.md) for the wireframes and product flow.
+The pnpm workspace contains a Next.js frontend, NestJS API, background worker, and shared database/contracts packages. The `develop` branch integrates authentication stories AUTH-01 through AUTH-08. See [readme.md](readme.md) for setup, commands, and implementation status. Design exports, the backlog, and detailed acceptance records are local-only reference material, excluded from Git.
 
 ## Git workflow and local-only files
 
@@ -15,7 +15,7 @@ The repository contains design exports, a story backlog, and a prepared Next.js/
 - Reuse previously delivered behavior instead of reimplementing it merely because a backlog label is stale. Review its acceptance evidence and record any remaining gaps on the owning story. The verification/resend behavior included in the initial AUTH-01 slice is a historical scope exception, not a pattern for future work.
 - All acceptance criteria must be met before a story is marked Done. Map each criterion to implemented behavior and meaningful validation, including failure/security cases where relevant; a working happy path, user confirmation of one flow, passing compilation, or a merged branch alone is not full acceptance. Keep partial stories In progress and document unmet criteria and dependencies explicitly. Do not waive criteria or treat another story's planned work as already delivered.
 - Integrate reviewed story work into `develop`; promote validated releases from `develop` to `main`. Do not merge or push without user authorization.
-- The initial setup and AUTH-01 implementation were originally mixed in local commits. Their rewritten history lives on `story/AUTH-01-create-account`; `main` and `develop` start from a governance-only baseline until reviewed work is integrated.
+- `main` currently contains the governance baseline; `develop` contains the integrated application through AUTH-08. Unmerged story branches remain separate until explicitly accepted.
 - `HANDOFF.md` is strictly local. Include `/HANDOFF.md` in `.gitignore` from the first commit; never stage, commit, force-add, or otherwise include its contents in Git history. Preserve the working file when changing branches or cleaning up history.
 - `/designs/`, `/docs/`, and `/wireframes/` are also local-only by user request. Keep them ignored alongside local secrets, dependencies, caches, and build output. Retain the bundled application font/license and generated application styles in version control; reference assets needed for regeneration must be preserved separately.
 - Update the ignored local `HANDOFF.md` after each completed implementation, validation, branch/merge, and commit step, before proceeding. Record actual results and remaining work without secrets; never stage the handoff.
