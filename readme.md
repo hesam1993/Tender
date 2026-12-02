@@ -6,14 +6,14 @@ The `develop` branch currently includes authentication through AUTH-09: account 
 
 ## Workspace
 
-| Directory | Purpose |
-| --- | --- |
-| `apps/web` | Next.js frontend with React, Tailwind CSS, and shadcn components |
-| `apps/api` | NestJS API, Better Auth integration, and session management |
-| `apps/worker` | Durable authentication email delivery and session cleanup |
-| `packages/database` | PostgreSQL/PostGIS schema and Drizzle migrations |
-| `packages/contracts` | Shared validation and API contracts |
-| `infra` | Local development database configuration |
+| Directory            | Purpose                                                          |
+| -------------------- | ---------------------------------------------------------------- |
+| `apps/web`           | Next.js frontend with React, Tailwind CSS, and shadcn components |
+| `apps/api`           | NestJS API, Better Auth integration, and session management      |
+| `apps/worker`        | Durable authentication email delivery and session cleanup        |
+| `packages/database`  | PostgreSQL/PostGIS schema and Drizzle migrations                 |
+| `packages/contracts` | Shared validation and API contracts                              |
+| `infra`              | Local development database configuration                         |
 
 ## Local setup
 
@@ -74,6 +74,16 @@ Database-backed tests require `TEST_DATABASE_URL` pointing to a dedicated test d
 If Turbopack cannot run in a restricted environment, build shared packages and use `pnpm --filter @tender/web build:webpack` for the frontend.
 
 Generated application CSS and the font/license are committed. `pnpm theme:generate` additionally requires the separately retained local `designs/system/tokens.json`; it is not required for normal builds.
+
+## Pull-request validation
+
+`.github/workflows/pr-validation.yml` validates every PR, including drafts and documentation changes, using GitHub-hosted Ubuntu runners, Node 24, pnpm 10.30.3 and the frozen lockfile. Three parallel jobs run static checks/build, backend tests, and desktop/mobile Chrome tests. Each job has a 30-minute timeout; new PR updates cancel superseded runs. Automatic test retries are disabled.
+
+Backend and browser jobs receive separate disposable PostgreSQL 17/PostGIS 3.5 services with synthetic credentials and data. `pnpm ci:database` checks connectivity, PostGIS and schema-creation permissions before tests; CI browser configuration also rejects a missing `TEST_DATABASE_URL`. Tests replay committed migrations inside isolated schemas. No production credentials are needed. Temporary hosted CI is an approved exception to application self-hosting.
+
+Failed-browser diagnostics are uploaded for seven days from `apps/web/playwright-report` and `apps/web/test-results`. Reports may contain synthetic authentication links/session data; use test accounts only. Local runs retain list reporting and write screenshots/results under `apps/web/test-results`.
+
+After the workflow is published and its first PR run registers the check names, require `Static checks and build`, `Backend tests`, and `Browser tests` on both `develop` and `main`. Enable strict/up-to-date checks and enforcement for administrators, preserving unrelated repository settings. Workflow files alone do not enable branch protection. This initial pipeline does not deploy applications.
 
 ## Branches and repository policy
 

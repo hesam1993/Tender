@@ -118,13 +118,13 @@ test('real account/settings/current-password corrections, rotation, other-device
     const before = await (await context.request.get('/api/v1/auth/current-session')).json();
     await fill(page);
     await page.screenshot({
-      path: `/private/tmp/tender-change-form-${info.project.name}.png`,
+      path: info.outputPath('tender-change-form.png'),
       fullPage: true,
     });
     await submit(page);
     await expect(page.getByRole('status')).toContainText('رمز عبور تغییر کرد');
     await page.screenshot({
-      path: `/private/tmp/tender-change-success-${info.project.name}.png`,
+      path: info.outputPath('tender-change-success.png'),
       fullPage: true,
     });
     const after = await (await context.request.get('/api/v1/auth/current-session')).json();
