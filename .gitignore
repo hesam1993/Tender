@@ -21,3 +21,43 @@ next-env.d.ts
 /docs/
 /wireframes/
 /HANDOFF.md
+
+# Local tooling and agent state.
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+/.codex/
+/.agents/
+/.aws/
+/.scratch/
+
+# Test reports and tool caches.
+playwright-report/
+playwright/.cache/
+test-results/
+blob-report/
+.turbo/
+.eslintcache
+.stylelintcache
+
+# Local credentials, private keys, and database/backup artifacts.
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+*.dump
+*.sql.gz
+*.bak

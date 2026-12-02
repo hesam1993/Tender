@@ -1,0 +1,175 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { CurrentAccount, SignOutContext } from '@tender/contracts';
+import { messages } from '@/locales/fa-IR';
+import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  sessionChannel,
+  sessionInvalidatedEvent,
+  setAccountIdentity,
+} from '@/lib/session-lifecycle';
+import {
+  loadCurrentAccount,
+  signOutCoordinator,
+  SignOutBlocked,
+  signOutStateEvent,
+} from '@/lib/sign-out-coordinator';
+import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
+
+export default function AccountPage() {
+  const [account, setAccount] = useState<CurrentAccount | null>(null);
+  const [context, setContext] = useState<SignOutContext | null>(null);
+  const [status, setStatus] = useState<
+    'loading' | 'ready' | 'unauthorized' | 'reauthenticate' | 'unavailable' | 'locked'
+  >('loading');
+  const generation = useRef(0);
+  const request = useRef<AbortController | null>(null);
+  const router = useRouter();
+  function hide() {
+    generation.current++;
+    request.current?.abort();
+    setAccount(null);
+    setContext(null);
+  }
+  async function load(activity = false) {
+    hide();
+    const current = generation.current;
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus('loading');
+    try {
+      const result = await loadCurrentAccount(
+        activity,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+      );
+      if (current !== generation.current || controller.signal.aborted) return;
+      if (!result) {
+        setAccountIdentity(null);
+        setStatus('reauthenticate');
+        return;
+      }
+      setAccountIdentity({ userId: result.account.user.id, sessionId: result.account.session.id });
+      setAccount(result.account);
+      setContext(result.context);
+      setStatus('ready');
+    } catch (error) {
+      if (current === generation.current && !controller.signal.aborted) {
+        if (error instanceof SignOutBlocked) {
+          setAccountIdentity(null);
+          setStatus(signOutCoordinator.status() === 'signed-out' ? 'unauthorized' : 'locked');
+        } else setStatus('unavailable');
+      }
+    }
+  }
+  async function logout() {
+    if (!context) return;
+    const origin = context;
+    hide();
+    setStatus('locked');
+    try {
+      await signOutCoordinator.begin(origin);
+      router.replace('/signin');
+    } catch {
+      /* Pending lock and visible feedback remain authoritative. */
+    }
+  }
+  useEffect(() => {
+    void load(true);
+    const invalidate = () => {
+      setAccountIdentity(null);
+      void load();
+    };
+    const visible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    const lockChanged = () => {
+      const state = signOutCoordinator.status();
+      if (state === 'pending' || state === 'storage-error' || state === 'signed-out') {
+        hide();
+        setStatus(state === 'signed-out' ? 'unauthorized' : 'locked');
+      }
+    };
+    const channel = 'BroadcastChannel' in window ? new BroadcastChannel(sessionChannel) : null;
+    if (channel) channel.onmessage = invalidate;
+    const pageHide = () => {
+      hide();
+      setStatus('loading');
+    };
+    window.addEventListener(sessionInvalidatedEvent, invalidate);
+    window.addEventListener(signOutStateEvent, lockChanged);
+    window.addEventListener('focus', visible);
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('pagehide', pageHide);
+    window.addEventListener('pageshow', visible);
+    return () => {
+      generation.current++;
+      request.current?.abort();
+      channel?.close();
+      window.removeEventListener(sessionInvalidatedEvent, invalidate);
+      window.removeEventListener(signOutStateEvent, lockChanged);
+      window.removeEventListener('focus', visible);
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('pagehide', pageHide);
+      window.removeEventListener('pageshow', visible);
+    };
+  }, []);
+  return (
+    <main
+      className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12"
+      aria-busy={status === 'loading'}
+    >
+      <h1 className="text-3xl font-semibold">{messages.accountTitle}</h1>
+      <SignOutNotice />
+      {account ? (
+        <>
+          <p>
+            {messages.emailPrefix} <bdi>{account.user.email}</bdi>
+          </p>
+          <p>{messages.accountVerified}</p>
+          <p className="leading-8 text-muted-foreground">{messages.accountFeaturesUnavailable}</p>
+          <Button asChild variant="outline">
+            <Link href="/settings/password">{messages.changePassword}</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/settings/sessions">{messages.sessionSettings}</Link>
+          </Button>
+          <Button variant="outline" onClick={() => void logout()}>
+            {messages.signOut}
+          </Button>
+        </>
+      ) : status !== 'locked' ? (
+        <Alert role="status">
+          <AlertDescription>
+            {status === 'loading'
+              ? messages.accountLoading
+              : status === 'reauthenticate'
+                ? messages.sessionExpired
+                : status === 'unauthorized'
+                  ? messages.sessionRequired
+                  : messages.sessionUnavailable}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <Button
+        onClick={() => void load(true)}
+        disabled={status === 'loading' || status === 'locked'}
+      >
+        {messages.refreshAccount}
+      </Button>
+      {status === 'unauthorized' || status === 'reauthenticate' ? (
+        <Button asChild variant="outline">
+          <Link
+            href={
+              status === 'reauthenticate' ? '/signin?reason=session&returnTo=%2Faccount' : '/signin'
+            }
+          >
+            {messages.signin}
+          </Link>
+        </Button>
+      ) : null}
+    </main>
+  );
+}

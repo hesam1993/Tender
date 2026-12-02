@@ -4,22 +4,42 @@
 
 Tender primarily serves Persian-speaking players in Iran. It is an RTL-first, mobile-first progressive web application (PWA) for tennis players to discover compatible nearby partners, match through mutual interest, chat, and arrange games.
 
-The repository contains design exports, a story backlog, and a prepared Next.js/NestJS/pnpm workspace scaffold. Dependencies are now installed and pinned. Compilation, type checks, and lint pass (the web build uses a Webpack fallback inside the restricted agent sandbox); no feature implementation is implied. See [development setup](docs/development.md) for the exact status. See [Readme.md](Readme.md) for the wireframes and product flow.
+The pnpm workspace contains a Next.js frontend, NestJS API, background worker, and shared database/contracts packages. The `develop` branch integrates authentication stories AUTH-01 through AUTH-09. See [readme.md](readme.md) for setup, commands, and implementation status. Design exports, the backlog, and detailed acceptance records are local-only reference material, excluded from Git.
 
 ## Git workflow and local-only files
 
 - `main` is the stable/release branch. Do not commit story implementation or in-progress work directly to `main`.
 - Create `develop` from `main` and use it as the integration branch.
 - For each story being implemented, create a separate branch from the current `develop`, named `story/<STORY-ID>-<short-kebab-description>` (for example, `story/AUTH-01-create-account`). Keep that story's implementation, tests, and fixes on its own branch. Do not create branches for unstarted stories merely to mirror the backlog.
+- Keep changes within that story's acceptance criteria and necessary technical integration. Do not implement another story's product behavior on the current branch, even when adjacent screens or services are convenient to build together. Shared prerequisites belong to their owning story and branch; record dependencies rather than silently expanding scope.
+- Reuse previously delivered behavior instead of reimplementing it merely because a backlog label is stale. Review its acceptance evidence and record any remaining gaps on the owning story. The verification/resend behavior included in the initial AUTH-01 slice is a historical scope exception, not a pattern for future work.
+- All acceptance criteria must be met before a story is marked Done. Map each criterion to implemented behavior and meaningful validation, including failure/security cases where relevant; a working happy path, user confirmation of one flow, passing compilation, or a merged branch alone is not full acceptance. Keep partial stories In progress and document unmet criteria and dependencies explicitly. Do not waive criteria or treat another story's planned work as already delivered.
 - Integrate reviewed story work into `develop`; promote validated releases from `develop` to `main`. Do not merge or push without user authorization.
-- The initial setup and AUTH-01 implementation were originally mixed in local commits. Their rewritten history lives on `story/AUTH-01-create-account`; `main` and `develop` start from a governance-only baseline until reviewed work is integrated.
+- `main` currently contains the governance baseline; `develop` contains the integrated application through AUTH-09. Unmerged story branches remain separate until explicitly accepted.
 - `HANDOFF.md` is strictly local. Include `/HANDOFF.md` in `.gitignore` from the first commit; never stage, commit, force-add, or otherwise include its contents in Git history. Preserve the working file when changing branches or cleaning up history.
 - `/designs/`, `/docs/`, and `/wireframes/` are also local-only by user request. Keep them ignored alongside local secrets, dependencies, caches, and build output. Retain the bundled application font/license and generated application styles in version control; reference assets needed for regeneration must be preserved separately.
+- Update the ignored local `HANDOFF.md` after each completed implementation, validation, branch/merge, and commit step, before proceeding. Record actual results and remaining work without secrets; never stage the handoff.
 - Before committing, verify the active story branch and staged changes. Follow these rules for future stories; existing authorization for a task does not authorize publishing or merging it.
 
 ## Application validation preference
 
 The user permits automated E2E tests and considers them sufficient for browser-flow validation. Do not test the app directly through manual or ad hoc browser interaction, computer use, or standalone live-browser scripts. Use the committed automated E2E suite for UI behavior, with unit/integration tests and type/lint/build checks for other validation. Do not run design-preview tests.
+
+## Development authentication mail
+
+The user approved printing generated verification links in the worker terminal for local development until SMTP is provisioned. Configure the worker with `NODE_ENV=development` and `AUTH_MAIL_TRANSPORT=console`. This is an explicit development-only exception to redacted authentication logging: output the issued verification link and recipient, never passwords or session credentials. Console mode is rejected in production, test, staging, or an unspecified environment.
+
+Keep the same durable outbox, token, verification requirement, expiry, newest-link-only rule and issuance limits for console and SMTP delivery. Console output is not inbox delivery or automatic verification. No separate numeric-code protocol is introduced. No schema, API, or version-1 job contract changes are needed; preserve the 30-day compatibility window.
+
+SMTP remains the default when the transport is unspecified. Later set `AUTH_MAIL_TRANSPORT=smtp` and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and `SMTP_SECURE` for the self-hosted relay. Production mail must not fall back to console when SMTP is misconfigured.
+
+## Validation feedback and resend countdowns
+
+- Invalid fields use additive semantic tokens: `destructive` (`#B42318`), `destructive-foreground` (`#FFFFFF`), and `destructive-surface` (`#FEF3F2`). Red text/borders and a pale red input surface accompany Persian error text and `aria-invalid`; color is not the only signal. Error text contrast is 6.57:1 on white and 6.05:1 on the error surface. Existing brand colors are unchanged.
+- The local canonical design tokens and portable CSS include these states; `scripts/generate-theme.mjs` mirrors their defaults for compatibility with older separately retained design packages. Regenerate application CSS through `pnpm theme:generate` rather than editing generated CSS alone.
+- Signup and standalone verification requests show a ticking Persian countdown after accepted or rate-limited requests and disable repeat requests until it expires. Use elapsed wall time and resynchronize after tab suspension/visibility changes; scope the countdown to the normalized email address. Keep the countdown in memory, without storing passwords or credentials.
+- Accepted `/api/v1/auth/sign-up` and `/api/v1/auth/verification-requests` responses add optional `retryAfter` seconds, including the current address/hourly/IP limit. Old clients ignore the addition; new clients tolerate old responses without it with the approved 60-second fallback. HTTP 429 retains `Retry-After`. No limits, schema, or job payloads changed; preserve 30-day compatibility.
+- The countdown is feedback, not authorization. Server-side limits remain authoritative across devices and reloads. Automated E2E tests cover ticking/reset, normalization, longer hourly waits, invalid styles and correction; do not perform direct/manual browser testing.
 
 ## SOLID and engineering practices
 
@@ -78,6 +98,14 @@ Profile forms use separate single-select city, area/neighborhood, and skill fiel
 
 Discovery uses a Tinder-style photo-first stacked deck. Physical left swipe passes; physical right swipe expresses interest. Preserve these directions in RTL and retain explicit Pass/Interested buttons. Only mutual interest unlocks a match. See the revised layout specification for selector and gesture behavior.
 
+## Translation files and user-facing copy
+
+- For all repository application source, keep user-facing text in locale translation files (`src/locales/<locale>.ts`), including page metadata, labels, accessibility text, validation feedback, API messages and mail subjects/bodies. Never write translated strings directly in JSX/templates, controllers or application logic. Reference typed, semantic message keys instead.
+- Persian (`fa-IR`) remains the implemented default. Preserve RTL/Vazirmatn and approved wording. Adding translation files does not authorize new locales, a language selector, or product-policy changes.
+- Keep complete sentences and typed interpolation functions in catalogs; do not concatenate translated sentence fragments. Keep user-provided data separate and preserve `bdi`/LTR isolation for email addresses and URLs.
+- Share contract/validation copy through `@tender/contracts` where needed; web, API and worker catalogs own their presentation copy. Preserve existing v1 response text and the 30-day compatibility window when extracting translations.
+- Run the localization ESLint guard with `pnpm lint`. It rejects inline Persian literals outside catalogs, nonempty JSX text and literal user-facing JSX attributes. Protocol identifiers, routes, CSS, redacted operational logs, test fixtures/assertions and documentation are not product translations. Keep independent literal expectations in tests where they protect approved wording.
+
 ## Persian and RTL-first design
 
 Persian (`fa-IR`) is the primary locale and RTL is the default design direction. Design, implement, and review the Persian mobile experience first; English is a secondary LTR variant.
@@ -127,6 +155,8 @@ Material UI was considered but is not selected. It is a strong option for applic
 ## Hosting requirement and backend architecture
 
 Application services and data must run on servers under our control. Hosted backend platforms such as Supabase are excluded. Operating system updates, application patching, monitoring, capacity planning, backups, and recovery are our responsibility.
+
+Temporary GitHub-hosted Linux runners and disposable test services are approved for pull-request validation with synthetic data and no production credentials. This CI exception does not change application hosting or authorize deployments.
 
 Use one repository containing the Next.js frontend, a modular NestJS backend, and a separately running background worker. Start with one backend application and one API instance. Separate modules by responsibility: profiles, discovery, matching, conversations, games, and notifications. This gives clear boundaries without the deployment complexity of microservices.
 

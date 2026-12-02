@@ -1,0 +1,22 @@
+# Development database only. Production infrastructure is defined separately.
+services:
+  database:
+    image: postgis/postgis:17-3.5
+    # This tag has no ARM64 manifest; Docker Desktop emulates it on Apple silicon.
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in infra/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in infra/.env}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - database_data:/var/lib/postgresql/data
+      - ./init-postgis.sql:/docker-entrypoint-initdb.d/10-postgis.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  database_data:
