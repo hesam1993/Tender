@@ -81,7 +81,7 @@ test('real session inventory, explicit other-session confirmation, immediate rev
     await settings(page, email);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByText('اندروید · کروم', { exact: true })).toBeVisible();
-    await page.screenshot({ path: `/private/tmp/tender-auth10/sessions-${info.project.name}.png` });
+    await page.screenshot({ path: info.outputPath(`sessions-${info.project.name}.png`) });
     await page.getByRole('button', { name: 'پایان نشست', exact: true }).click();
     await expect(page.getByRole('button', { name: 'تأیید', exact: true })).toBeFocused();
     expect((await remote.get('/api/v1/auth/current-session')).status()).toBe(200);
