@@ -1,7 +1,7 @@
 import { createDatabase, type PoolClient } from '@tender/database';
 import type { CurrentAccount } from '@tender/contracts';
 import { registrationAuth } from './better-auth.js';
-import { retainLogoutAncestors } from './logout-binding.js';
+import { bindLogoutContext, bindRotation, retainLogoutAncestors } from './logout-binding.js';
 
 export class SessionUnauthorized extends Error {}
 export type SessionIdentity = { id: string; userId: string };
@@ -92,6 +92,64 @@ export class SessionService {
     } finally {
       client.release();
     }
+  }
+  // Called within the credential-change transaction while its account lock is held.
+  // Own every invariant needed for a usable, installation-bound replacement.
+  async rotateAfterPasswordChange(
+    client: PoolClient,
+    identity: SessionIdentity,
+    headers: Headers,
+    expiresAt: string,
+    ip: string,
+    userAgent: string,
+  ) {
+    const auth = registrationAuth(client, this.secret, this.origin);
+    await this.mutate(client, identity, 'others');
+    const rotated = await this.mutate(client, identity, 'rotate-current');
+    await client.query(
+      'UPDATE auth_session SET ip_address=$1,user_agent=$2 WHERE id=$3 AND user_id=$4',
+      [ip, userAgent.slice(0, 512), rotated.id, identity.userId],
+    );
+    const fresh = (
+      await client.query(
+        `SELECT id,expires_at,updated_at FROM auth_session
+    WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL AND expires_at>clock_timestamp()`,
+        [rotated.id, identity.userId],
+      )
+    ).rows[0];
+    const live = (
+      await client.query(
+        `SELECT count(*)::int AS count FROM auth_session
+    WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp()`,
+        [identity.userId],
+      )
+    ).rows[0];
+    if (!fresh || live.count !== 1) throw new Error('Session rotation failed');
+    const original = await bindLogoutContext(client, auth, headers, identity, expiresAt);
+    const context = await bindRotation(
+      client,
+      original.context,
+      fresh.id,
+      fresh.expires_at.toISOString(),
+    );
+    const stillCurrent = (
+      await client.query(
+        `SELECT id FROM auth_session
+      WHERE id=$1 AND user_id=$2 AND expires_at>clock_timestamp()`,
+        [identity.id, identity.userId],
+      )
+    ).rowCount;
+    if (stillCurrent !== 1) throw new SessionUnauthorized();
+    return {
+      previousSessionId: identity.id,
+      session: {
+        id: fresh.id as string,
+        expiresAt: (fresh.expires_at as Date).toISOString(),
+        renewedAt: (fresh.updated_at as Date).toISOString(),
+      },
+      context,
+      cookies: [...rotated.cookies, ...original.cookies],
+    };
   }
   // Caller holds the account lock and authorized exact installation-bound targets.
   async revokeBoundSessions(client: PoolClient, userId: string, ids: string[]) {
