@@ -1,0 +1,2 @@
+ALTER TABLE "auth_logout_binding" ADD COLUMN "rotated_from_session_id" text;--> statement-breakpoint
+CREATE INDEX "auth_logout_binding_predecessor" ON "auth_logout_binding" USING btree ("installation_id","rotated_from_session_id");

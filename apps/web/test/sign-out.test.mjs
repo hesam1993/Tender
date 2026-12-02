@@ -292,3 +292,143 @@ test('cookie-changing reset serializes with sign-in and fails closed on storage 
   await f.coordinator.probe();
   assert.equal(f.state.signedOut, true);
 });
+
+const changeResponse = (context = { ...origin, sessionId: 'rotated' }) =>
+  new Response(
+    JSON.stringify({
+      status: 'changed',
+      destination: '/account',
+      previousSessionId: origin.sessionId,
+      session: {
+        id: context.sessionId,
+        expiresAt: '2026-12-20T00:00:00.000Z',
+        renewedAt: '2026-11-20T00:00:00.000Z',
+      },
+      context,
+    }),
+  );
+const loaded = (context = origin) => ({ account: {}, context });
+test('authenticated change preflight rejects switched sessions and pending/signed-out state without sending', async () => {
+  const f = fixture();
+  let calls = 0;
+  const send = async () => {
+    calls++;
+    return changeResponse();
+  };
+  await assert.rejects(
+    f.coordinator.changePassword(origin, async () => loaded({ ...origin, userId: 'B' }), send),
+  );
+  assert.equal(calls, 0);
+  f.offline(true);
+  await assert.rejects(f.coordinator.begin(origin));
+  await assert.rejects(f.coordinator.changePassword(origin, async () => loaded(), send));
+  assert.equal(calls, 0);
+  f.offline(false);
+  await f.coordinator.probe();
+  await assert.rejects(f.coordinator.changePassword(origin, async () => loaded(), send));
+  assert.equal(calls, 0);
+});
+test('change stores exact rotated context and never clears latch or pending logout created during submission', async () => {
+  const f = fixture();
+  let reads = 0;
+  const result = await f.coordinator.changePassword(
+    origin,
+    async () => loaded(reads++ ? { ...origin, sessionId: 'rotated' } : origin),
+    async () => changeResponse(),
+  );
+  assert.equal(result.status, 'changed');
+  assert.equal(f.state.context.sessionId, 'rotated');
+  const b = fixture(),
+    gate = deferred(),
+    entered = deferred();
+  let loads = 0;
+  const changing = b.coordinator.changePassword(
+    origin,
+    async () => {
+      loads++;
+      return loaded();
+    },
+    async () => {
+      entered.resolve();
+      await gate.promise;
+      return changeResponse();
+    },
+  );
+  await entered.promise;
+  const logout = b.coordinator.begin(origin);
+  gate.resolve();
+  await assert.rejects(changing);
+  await logout;
+  assert.equal(b.state.signedOut, true);
+  assert.equal(loads, 1);
+  assert.equal(b.sent[0].sessionId, origin.sessionId);
+});
+test('change keeps the mutex until slow response settlement; storage failure after commit is explicit and recoverable', async () => {
+  const f = fixture(),
+    gate = deferred(),
+    entered = deferred();
+  let signins = 0,
+    reads = 0;
+  const changing = f.coordinator.changePassword(
+    origin,
+    async () => loaded(reads++ ? { ...origin, sessionId: 'rotated' } : origin),
+    async () => {
+      entered.resolve();
+      await gate.promise;
+      return changeResponse();
+    },
+  );
+  await entered.promise;
+  const signin = f.coordinator.signIn(async () => {
+    signins++;
+    return new Response(
+      JSON.stringify({ status: 'verification-required', destination: '/verification-request' }),
+    );
+  });
+  assert.equal(signins, 0);
+  gate.resolve();
+  await changing;
+  await signin;
+  assert.equal(signins, 1);
+  const b = fixture();
+  await assert.rejects(
+    b.coordinator.changePassword(
+      origin,
+      async () => loaded(),
+      async () => {
+        b.storage(true);
+        return changeResponse();
+      },
+    ),
+    /committed/,
+  );
+  assert.equal(b.coordinator.status(), 'storage-error');
+  b.storage(false);
+  await b.coordinator.probe();
+});
+test('malformed/lost change acknowledgment invalidates readers without inventing success or replaying a password', async () => {
+  for (const reply of [
+    async () => {
+      throw new Error('lost response');
+    },
+    async () => new Response('{}'),
+    async () => changeResponse({ ...origin, userId: 'B', sessionId: 'rotated' }),
+  ]) {
+    const f = fixture();
+    let sent = 0;
+    await assert.rejects(
+      f.coordinator.changePassword(
+        origin,
+        async () => loaded(),
+        async () => {
+          sent++;
+          return reply();
+        },
+      ),
+    );
+    assert.equal(sent, 1);
+    assert.ok(f.events.includes('changed'));
+    assert.equal(f.state.signedOut, false);
+    assert.equal(f.state.pending.length, 0);
+  }
+});

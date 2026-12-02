@@ -82,3 +82,27 @@ test('session transport distinguishes unavailable infrastructure from unauthoriz
     assert.equal(JSON.stringify(res.data).includes('secret'), false);
   }
 });
+
+test('authenticated password-change contract uses policy, exact confirmation and a rejection-only session guard', async () => {
+  const { passwordChangeSchema, passwordChangeResultSchema } = await import('@tender/contracts');
+  const data = {
+    currentPassword: 'bad password ',
+    newPassword: 'Abcdef1!',
+    confirmPassword: 'Abcdef1!',
+    expectedSessionId: 'current',
+  };
+  assert.equal(passwordChangeSchema.parse(data).currentPassword, 'bad password ');
+  for (const changed of [
+    { ...data, currentPassword: 'x'.repeat(1025) },
+    { ...data, expectedSessionId: '' },
+    { ...data, confirmPassword: 'Otherpass2!' },
+    { ...data, userId: 'other' },
+    { ...data, newPassword: 'Abcdef1! ' },
+  ])
+    assert.equal(passwordChangeSchema.safeParse(changed).success, false);
+  assert.equal(
+    passwordChangeResultSchema.safeParse({ status: 'changed', token: 'secret' }).success,
+    false,
+  );
+  assert.equal(passwordChangeResultSchema.safeParse({ status: 'incorrect-current' }).success, true);
+});

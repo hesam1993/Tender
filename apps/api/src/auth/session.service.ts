@@ -1,6 +1,7 @@
 import { createDatabase, type PoolClient } from '@tender/database';
 import type { CurrentAccount } from '@tender/contracts';
 import { registrationAuth } from './better-auth.js';
+import { retainLogoutAncestors } from './logout-binding.js';
 
 export class SessionUnauthorized extends Error {}
 export type SessionIdentity = { id: string; userId: string };
@@ -65,6 +66,12 @@ export class SessionService {
             expiresAt: row.expires_at as Date,
             updatedAt: row.updated_at as Date,
           };
+      if (qualifyingActivity && current.expiresAt.getTime() > row.expires_at.getTime())
+        await retainLogoutAncestors(
+          client,
+          { id: row.id, userId: user.id },
+          current.expiresAt.toISOString(),
+        );
       const account: CurrentAccount = {
         user: { id: user.id, email: user.email, emailVerified: true, status: 'active' },
         session: {
@@ -85,6 +92,14 @@ export class SessionService {
     } finally {
       client.release();
     }
+  }
+  // Caller holds the account lock and authorized exact installation-bound targets.
+  async revokeBoundSessions(client: PoolClient, userId: string, ids: string[]) {
+    await client.query(
+      `UPDATE auth_session SET revoked_at=COALESCE(revoked_at,clock_timestamp())
+      WHERE user_id=$1 AND id=ANY($2::text[])`,
+      [userId, ids],
+    );
   }
   // Recovery caller holds the account lock and rechecked proof in this same transaction.
   async revokeAllForRecovery(client: PoolClient, userId: string) {

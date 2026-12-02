@@ -2,7 +2,7 @@
 
 Tender is a Persian, RTL-first application for tennis players to find nearby partners, match through mutual interest, chat, and arrange games. The frontend is designed for mobile use with bundled Vazirmatn typography.
 
-The `develop` branch currently includes authentication through AUTH-08: account registration, email verification and resend, sign-in, session recovery, online/offline sign-out, password recovery requests, and password reset. Player discovery, matching, chat, game scheduling, and PWA installation/push are planned. This repository is under development; production deployment is not configured.
+The `develop` branch currently includes authentication through AUTH-09: account registration, email verification and resend, sign-in, session recovery, online/offline sign-out, password recovery requests, password reset, and authenticated password change. Player discovery, matching, chat, game scheduling, and PWA installation/push are planned. This repository is under development; production deployment is not configured.
 
 ## Workspace
 
@@ -77,6 +77,6 @@ Generated application CSS and the font/license are committed. `pnpm theme:genera
 
 ## Branches and repository policy
 
-`main` is the release branch; `develop` integrates accepted work. Story branches use `story/<STORY-ID>-<short-description>`. AUTH-09 remains on its separate review branch and is not included in this branch.
+`main` is the release branch; `develop` integrates accepted work. Story branches use `story/<STORY-ID>-<short-description>`. AUTH-01 through AUTH-09 are accepted and integrated. AUTH-10 (session review and selective revocation) is next and has not started.
 
 See [codex.md](codex.md) for architecture and engineering decisions. Detailed design exports, backlog/acceptance documents, wireframes, and `HANDOFF.md` are retained locally and excluded from version control. Environment files, private keys, dependency caches, build output, and test reports are also ignored.

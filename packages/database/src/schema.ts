@@ -98,11 +98,15 @@ export const logoutBinding = pgTable(
   'auth_logout_binding',
   {
     installationId: text('installation_id').notNull(),
+    rotatedFromSessionId: text('rotated_from_session_id'),
     sessionId: text('session_id').notNull(),
     userId: text('user_id').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   },
-  (t) => [uniqueIndex('auth_logout_binding_target').on(t.sessionId, t.installationId)],
+  (t) => [
+    uniqueIndex('auth_logout_binding_target').on(t.sessionId, t.installationId),
+    index('auth_logout_binding_predecessor').on(t.installationId, t.rotatedFromSessionId),
+  ],
 );
 // Purpose is part of the key: later recovery links cannot replace verification links.
 export const emailLink = pgTable(

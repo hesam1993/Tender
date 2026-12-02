@@ -1,5 +1,6 @@
 import { createDatabase } from '@tender/database';
-import { signOutIntentSchema, type SignOutContext } from '@tender/contracts';
+import { signOutIntentSchema } from '@tender/contracts';
+import { bindLogoutContext } from './logout-binding.js';
 import { registrationAuth } from './better-auth.js';
 import { SessionService, SessionUnauthorized } from './session.service.js';
 
@@ -15,38 +16,13 @@ export class SignOutService {
       headers,
       false,
       async (client, identity, account) => {
-        const auth = registrationAuth(client, this.secret, this.origin);
-        const existing = (
-          await client.query(
-            'SELECT installation_id FROM auth_logout_binding WHERE session_id=$1 ORDER BY installation_id LIMIT 1',
-            [identity.id],
-          )
-        ).rows[0];
-        const cookies = await auth.api.logoutCookies({
+        return bindLogoutContext(
+          client,
+          registrationAuth(client, this.secret, this.origin),
           headers,
-          body: {
-            create: true,
-            expire: false,
-            ...(existing ? { fallbackInstallationId: existing.installation_id as string } : {}),
-          },
-          returnHeaders: true,
-        });
-        const installationId = cookies.response.installationId;
-        if (!installationId) throw new SessionUnauthorized();
-        await client.query(
-          `INSERT INTO auth_logout_binding (installation_id,session_id,user_id,expires_at)
-        VALUES ($1,$2,$3,$4::timestamptz+interval '30 days') ON CONFLICT (installation_id,session_id)
-        DO UPDATE SET expires_at=GREATEST(auth_logout_binding.expires_at,EXCLUDED.expires_at)`,
-          [installationId, identity.id, identity.userId, account.session.expiresAt],
+          identity,
+          account.session.expiresAt,
         );
-        return {
-          context: {
-            installationId,
-            sessionId: identity.id,
-            userId: identity.userId,
-          } satisfies SignOutContext,
-          cookies: cookies.headers.getSetCookie(),
-        };
       },
     );
     return result.data;
@@ -61,6 +37,9 @@ export class SignOutService {
         headers,
         body: { create: false, expire: false },
       });
+      const owner = (
+        await client.query('SELECT id FROM auth_user WHERE id=$1 FOR UPDATE', [intent.userId])
+      ).rows[0];
       // IDs in the request are correlation only. A signed cookie and persisted binding authorize logout.
       const bound =
         proof.installationId === intent.installationId &&
@@ -80,16 +59,24 @@ export class SignOutService {
         ).rows[0];
       const matches = current?.id === intent.sessionId && current?.user_id === intent.userId;
       if (!bound && !matches) throw new SessionUnauthorized();
-      const owner = (
-        await client.query('SELECT id FROM auth_user WHERE id=$1 FOR UPDATE', [intent.userId])
-      ).rows[0];
-      if (owner)
-        await this.sessions.mutate(
-          client,
-          { id: intent.sessionId, userId: intent.userId },
-          'current',
+      let targets = [intent.sessionId];
+      if (bound) {
+        const chain = await client.query(
+          `WITH RECURSIVE successors AS (
+          SELECT session_id FROM auth_logout_binding WHERE installation_id=$1 AND user_id=$2
+            AND session_id=$3 AND expires_at>clock_timestamp()
+          UNION
+          SELECT b.session_id FROM auth_logout_binding b JOIN successors s ON b.rotated_from_session_id=s.session_id
+            WHERE b.installation_id=$1 AND b.user_id=$2 AND b.expires_at>clock_timestamp()
+        ) SELECT session_id FROM successors`,
+          [intent.installationId, intent.userId, intent.sessionId],
         );
-      const cookies = matches
+        targets = chain.rows.map((row) => row.session_id as string);
+      }
+      if (owner) await this.sessions.revokeBoundSessions(client, intent.userId, targets);
+      const expireIncoming =
+        matches || (bound && current?.user_id === intent.userId && targets.includes(current.id));
+      const cookies = expireIncoming
         ? (
             await auth.api.logoutCookies({
               headers,
