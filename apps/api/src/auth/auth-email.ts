@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { PoolClient } from '@tender/database';
+import { type PoolClient, createDatabase } from '@tender/database';
 import { digestEmailLinkToken } from './email-link-token.js';
+import { lockAuthEmail } from './auth-locks.js';
 
 export class AuthRateLimit extends Error {
   constructor(readonly retryAfter: number) {
@@ -20,12 +21,7 @@ async function retryAfter(client: PoolClient, scope: string, limit: number, cool
 }
 
 // Caller holds the shared IP or normalized email lock in its transaction.
-export async function admitAuthEmail(
-  client: PoolClient,
-  scope: string,
-  limit: number,
-  cooldown: number,
-) {
+async function admitAuthEmail(client: PoolClient, scope: string, limit: number, cooldown: number) {
   const retry = await retryAfter(client, scope, limit, cooldown);
   if (retry > 0) throw new AuthRateLimit(retry);
   await client.query(
@@ -36,7 +32,7 @@ export async function admitAuthEmail(
 }
 
 // Keep the committed IP admission separate from address/issuance rollback, for every purpose.
-export async function admitAuthEmailIp(client: PoolClient, ip: string) {
+async function admitAuthEmailIp(client: PoolClient, ip: string) {
   await client.query('BEGIN');
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`ip:${ip}`]);
   const retry = await admitAuthEmail(client, `ip:${ip}`, 100, 0);
@@ -44,7 +40,7 @@ export async function admitAuthEmailIp(client: PoolClient, ip: string) {
   return retry;
 }
 
-export async function issueAuthEmail(
+async function issueAuthEmail(
   client: PoolClient,
   email: string,
   userId: string,
@@ -77,4 +73,37 @@ export async function issueAuthEmail(
       url.toString(),
     ],
   );
+}
+
+// Account preparation varies between registration and recovery. Everything else belongs here.
+// The normalized email comes from the caller's validated contract. The callback shares the
+// address transaction so account creation cannot commit without its newest link and outbox.
+export async function requestAuthEmail(
+  database: ReturnType<typeof createDatabase>,
+  request: {
+    email: string;
+    ip: string;
+    origin: string;
+    purpose: 'verification' | 'password-reset';
+  },
+  prepareAccount: (client: PoolClient) => Promise<string | undefined>,
+) {
+  const client = await database.pool.connect();
+  const { email, ip, origin, purpose } = request;
+  try {
+    const ipRetryAfter = await admitAuthEmailIp(client, ip);
+    await client.query('BEGIN');
+    await lockAuthEmail(client, email);
+    const scope = purpose === 'verification' ? 'verify' : 'reset';
+    const addressRetryAfter = await admitAuthEmail(client, `${scope}:${email}`, 3, 60);
+    const userId = await prepareAccount(client);
+    if (userId) await issueAuthEmail(client, email, userId, origin, purpose);
+    await client.query('COMMIT');
+    return Math.max(ipRetryAfter, addressRetryAfter);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
