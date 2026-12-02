@@ -1,3 +1,5 @@
+# Publish on the default branch to activate these version-update checks.
+# Security-update PRs still use the default branch.
 version: 2
 updates:
   # pnpm workspace manifests and lockfile are managed from the repository root.
