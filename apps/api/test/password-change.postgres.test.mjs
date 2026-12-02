@@ -416,6 +416,48 @@ test(
         },
       );
       await t.test(
+        'renewal and context refresh retain every predecessor for old queued logout',
+        async () => {
+          for (const refresh of ['session-activity', 'sign-out-context']) {
+            const a = await actor();
+            const first = await rotate(a),
+              r1 = await first.json();
+            const second = await rotate(
+                { ...a, cookie: cookie(first), context: r1.context },
+                'Otherpass3!',
+                fresh,
+              ),
+              r2 = await second.json();
+            assert.equal(r2.status, 'changed');
+            // Model a chain nearing its original retention boundary before renewal.
+            await q(
+              `UPDATE auth_logout_binding SET expires_at=clock_timestamp()+interval '1 day'
+               WHERE user_id=$1`,
+              [a.userId],
+            );
+            await q(
+              `UPDATE auth_session SET updated_at=clock_timestamp()-interval '2 days',
+               expires_at=date_trunc('milliseconds',clock_timestamp())+interval '1 hour' WHERE id=$1`,
+              [r2.session.id],
+            );
+            const refreshed = await post(refresh, {}, cookie(second));
+            assert.equal(refreshed.status, 200);
+            const retained = (
+              await q(
+                `SELECT bool_and(b.expires_at>=s.expires_at+interval '30 days') AS valid
+               FROM auth_logout_binding b JOIN auth_session s ON s.id=$2 WHERE b.user_id=$1`,
+                [a.userId, r2.session.id],
+              )
+            ).rows[0];
+            assert.equal(retained.valid, true, `${refresh} must retain the full ancestor chain`);
+            const c = cookie(refreshed) + '; ' + cookie(second);
+            const intent = { ...a.context, version: 1, operationId: randomUUID() };
+            assert.equal((await post('sign-out', intent, c)).status, 200);
+            assert.equal((await access(cookie(second))).status, 401);
+          }
+        },
+      );
+      await t.test(
         'expiry after credential write rolls back, renewal/sign-in cannot revive revoked sessions',
         async () => {
           const a = await actor();

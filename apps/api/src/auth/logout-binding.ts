@@ -3,6 +3,29 @@ import type { SignOutContext } from '@tender/contracts';
 import { registrationAuth } from './better-auth.js';
 import type { SessionIdentity } from './session.service.js';
 
+// Preserve exact installation/user ancestry whenever a live descendant gains time.
+// Caller owns the transaction and account lock; this never extends a login session.
+export async function retainLogoutAncestors(
+  client: PoolClient,
+  identity: SessionIdentity,
+  expiresAt: string,
+) {
+  await client.query(
+    `WITH RECURSIVE ancestors AS (
+    SELECT installation_id,session_id,rotated_from_session_id FROM auth_logout_binding
+      WHERE user_id=$1 AND session_id=$2
+    UNION
+    SELECT b.installation_id,b.session_id,b.rotated_from_session_id
+      FROM auth_logout_binding b JOIN ancestors a
+      ON b.session_id=a.rotated_from_session_id AND b.installation_id=a.installation_id
+      WHERE b.user_id=$1
+  ) UPDATE auth_logout_binding SET expires_at=GREATEST(expires_at,$3::timestamptz+interval '30 days')
+    WHERE user_id=$1 AND (installation_id,session_id) IN
+      (SELECT installation_id,session_id FROM ancestors)`,
+    [identity.userId, identity.id, expiresAt],
+  );
+}
+
 // Caller owns the transaction and account lock. No body IDs authorize these bindings.
 export async function bindLogoutContext(
   client: PoolClient,
@@ -34,6 +57,7 @@ export async function bindLogoutContext(
     DO UPDATE SET expires_at=GREATEST(auth_logout_binding.expires_at,EXCLUDED.expires_at)`,
     [installationId, identity.id, identity.userId, expiresAt],
   );
+  await retainLogoutAncestors(client, identity, expiresAt);
   return {
     context: {
       installationId,
@@ -57,17 +81,7 @@ export async function bindRotation(
     [original.installationId, sessionId, original.userId, expiresAt, original.sessionId],
   );
   // Retained ancestors let old pending intents finish even after physical session cleanup.
-  await client.query(
-    `WITH RECURSIVE ancestors AS (
-    SELECT session_id,rotated_from_session_id FROM auth_logout_binding
-      WHERE installation_id=$1 AND user_id=$2 AND session_id=$3
-    UNION
-    SELECT b.session_id,b.rotated_from_session_id FROM auth_logout_binding b JOIN ancestors a
-      ON b.session_id=a.rotated_from_session_id WHERE b.installation_id=$1 AND b.user_id=$2
-  ) UPDATE auth_logout_binding SET expires_at=GREATEST(expires_at,$4::timestamptz+interval '30 days')
-    WHERE installation_id=$1 AND user_id=$2 AND session_id IN (SELECT session_id FROM ancestors)`,
-    [original.installationId, original.userId, original.sessionId, expiresAt],
-  );
+  await retainLogoutAncestors(client, { id: sessionId, userId: original.userId }, expiresAt);
   const valid = (
     await client.query(
       `SELECT b.session_id FROM auth_logout_binding b
