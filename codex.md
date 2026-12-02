@@ -156,6 +156,8 @@ Material UI was considered but is not selected. It is a strong option for applic
 
 Application services and data must run on servers under our control. Hosted backend platforms such as Supabase are excluded. Operating system updates, application patching, monitoring, capacity planning, backups, and recovery are our responsibility.
 
+Temporary GitHub-hosted Linux runners and disposable test services are approved for pull-request validation with synthetic data and no production credentials. This CI exception does not change application hosting or authorize deployments.
+
 Use one repository containing the Next.js frontend, a modular NestJS backend, and a separately running background worker. Start with one backend application and one API instance. Separate modules by responsibility: profiles, discovery, matching, conversations, games, and notifications. This gives clear boundaries without the deployment complexity of microservices.
 
 Next.js delivers the PWA. NestJS owns application rules, API authorization, and persistent Socket.IO connections. Self-hosting does not inherently require a separate backend; this separation is chosen to give chat and worker logic a clear home independent of frontend rendering.

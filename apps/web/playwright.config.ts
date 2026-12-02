@@ -3,13 +3,22 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 process.env.TENDER_E2E_SCHEMA_FILE ||= join(tmpdir(), `tender-e2e-${randomUUID()}.json`);
+if (process.env.CI && !process.env.TEST_DATABASE_URL)
+  throw new Error('CI browser tests require TEST_DATABASE_URL; database suites must not skip');
 export default defineConfig({
   testDir: './e2e',
   workers: 1,
   timeout: 30000,
-  reporter: 'list',
-  outputDir: '/private/tmp/tender-playwright-results',
-  use: { baseURL: 'http://127.0.0.1:3000', channel: 'chrome' },
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  outputDir: 'test-results',
+  use: {
+    baseURL: 'http://127.0.0.1:3000',
+    channel: 'chrome',
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+  },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1280, height: 900 } } },
     {

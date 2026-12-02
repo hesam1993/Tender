@@ -53,7 +53,7 @@ test('Persian signup validates fields, focuses errors and toggles password visib
     /vazirmatn/i,
   );
   await page.screenshot({
-    path: `/private/tmp/tender-signup-${info.project.name}.png`,
+    path: info.outputPath('tender-signup.png'),
     fullPage: true,
   });
   expect(errors).toEqual([]);

@@ -18,7 +18,7 @@ test('recovery has real signup and sign-in entries before and after signup accep
   await expect(page.locator('input[type=password]')).toHaveCount(0);
   await expect(page).toHaveTitle('تندر');
   await page.screenshot({
-    path: `/private/tmp/tender-recovery-${info.project.name}.png`,
+    path: info.outputPath('tender-recovery.png'),
     fullPage: true,
   });
   expect(errors).toEqual([]);
