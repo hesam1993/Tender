@@ -133,6 +133,9 @@ export default function AccountPage() {
           <Button asChild variant="outline">
             <Link href="/settings/password">{messages.changePassword}</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href="/settings/sessions">{messages.sessionSettings}</Link>
+          </Button>
           <Button variant="outline" onClick={() => void logout()}>
             {messages.signOut}
           </Button>

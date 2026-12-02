@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Inject, Post, Req, Res } from '@nestjs/common';
+import { SessionManagementService, SessionChanged } from './session-management.service.js';
+import { Body, Controller, Get, Inject, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { messages } from '../locales/fa-IR.js';
 import { SignInService } from './sign-in.service.js';
@@ -15,6 +16,7 @@ export class SessionController {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(SignOutService) private readonly signOut: SignOutService,
     @Inject(PasswordChangeService) private readonly passwordChange: PasswordChangeService,
+    @Inject(SessionManagementService) private readonly management: SessionManagementService,
   ) {}
   private headers(req: Request) {
     return new Headers({ cookie: req.headers.cookie ?? '' });
@@ -27,6 +29,8 @@ export class SessionController {
     } catch (error) {
       if (error instanceof ZodError)
         return res.status(400).json({ message: messages.invalidInput });
+      if (error instanceof SessionChanged)
+        return res.status(409).json({ status: 'session-changed' });
       if (error instanceof SessionUnauthorized)
         return res.status(401).json({ message: messages.sessionRequired });
       if (error instanceof AuthRateLimit) {
@@ -93,6 +97,19 @@ export class SessionController {
       if (result.cookies.length) res.setHeader('Set-Cookie', result.cookies);
       return res.status(200).json(result.data);
     });
+  }
+  @Post('session-revocations')
+  revokeSessions(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (!this.allowed(req, res)) return;
+      return res.status(200).json(await this.management.revoke(body, this.headers(req)));
+    });
+  }
+  @Get('sessions')
+  inventory(@Query() query: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () =>
+      res.status(200).json(await this.management.list(query, this.headers(req))),
+    );
   }
   @Get('current-session')
   current(@Req() req: Request, @Res() res: Response) {

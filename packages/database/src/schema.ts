@@ -56,6 +56,7 @@ export const session = pgTable(
     ...dates(),
   },
   (t) => [
+    index('auth_session_owner_id').on(t.userId, t.id),
     index('auth_session_expiry').on(t.expiresAt),
     index('auth_session_revoked')
       .on(t.revokedAt)

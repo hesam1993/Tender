@@ -620,7 +620,16 @@ test(
               )
             ).rows[0]['QUERY PLAN'][0];
             assert.equal(revocation.Plan.Plans[0]['Actual Rows'], 2);
-            assert.equal(revocation.Plan.Plans[0]['Rows Removed by Filter'] >= 10000, true);
+            // Planner access paths may improve; only the owner's sessions may change.
+            assert.equal(
+              (
+                await client.query(
+                  'SELECT count(*)::int AS count FROM auth_session WHERE user_id=$1 AND revoked_at IS NOT NULL',
+                  [b.user.id],
+                )
+              ).rows[0].count,
+              0,
+            );
             t.diagnostic(
               `Representative 10k unrelated rows: credential ${credential['Execution Time']} ms; atomic target-session update ${revocation['Execution Time']} ms (${revocation.Plan.Plans[0]['Node Type']}).`,
             );

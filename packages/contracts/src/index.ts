@@ -157,3 +157,65 @@ export const passwordChangeResultSchema = z.discriminatedUnion('status', [
     .strict(),
 ]);
 export type PasswordChangeResult = z.infer<typeof passwordChangeResultSchema>;
+
+const sessionIdSchema = z.string().min(1).max(128);
+export const sessionInventoryQuerySchema = z
+  .object({
+    expectedSessionId: sessionIdSchema,
+    after: sessionIdSchema.optional(),
+  })
+  .strict();
+export const sessionSummarySchema = z
+  .object({
+    id: sessionIdSchema,
+    current: z.boolean(),
+    createdAt: z.string().datetime(),
+    lastActiveAt: z.string().datetime(),
+    expiresAt: z.string().datetime(),
+    device: z.enum(['android', 'ios', 'windows', 'macos', 'linux', 'unknown']),
+    browser: z.enum(['edge', 'firefox', 'chrome', 'safari', 'unknown']),
+  })
+  .strict();
+export type SessionSummary = z.infer<typeof sessionSummarySchema>;
+const sessionActorSchema = z
+  .object({ userId: sessionIdSchema, sessionId: sessionIdSchema })
+  .strict();
+export const sessionInventorySchema = z
+  .object({
+    actor: sessionActorSchema,
+    current: sessionSummarySchema,
+    sessions: z.array(sessionSummarySchema).max(20),
+    nextCursor: sessionIdSchema.nullable(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.current.current &&
+      value.current.id === value.actor.sessionId &&
+      value.sessions.every((session) => !session.current && session.id !== value.current.id) &&
+      new Set(value.sessions.map((session) => session.id)).size === value.sessions.length &&
+      (value.nextCursor === null || value.nextCursor === value.sessions.at(-1)?.id),
+  );
+export type SessionInventory = z.infer<typeof sessionInventorySchema>;
+export const sessionRevocationSchema = z.discriminatedUnion('mode', [
+  z
+    .object({
+      mode: z.literal('one'),
+      sessionId: sessionIdSchema,
+      expectedSessionId: sessionIdSchema,
+    })
+    .strict(),
+  z.object({ mode: z.literal('others'), expectedSessionId: sessionIdSchema }).strict(),
+]);
+export type SessionRevocation = z.infer<typeof sessionRevocationSchema>;
+export const sessionRevocationResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('use-sign-out') }).strict(),
+  z.object({ status: z.literal('session-changed') }).strict(),
+  z
+    .object({
+      status: z.literal('revoked'),
+      actor: sessionActorSchema,
+      target: sessionRevocationSchema,
+    })
+    .strict(),
+]);

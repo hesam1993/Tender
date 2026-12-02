@@ -12,6 +12,7 @@ export type SignOutStatus = 'checking' | 'ready' | 'pending' | 'storage-error' |
 export class SignOutBlocked extends Error {}
 export class ResetCommittedLocallyBlocked extends Error {}
 export class PasswordChangeSessionChanged extends Error {}
+export class SessionManagementSessionChanged extends Error {}
 export class PasswordChangeCommittedBlocked extends Error {}
 export interface CoordinatorDependencies {
   store: SignOutStore;
@@ -138,6 +139,36 @@ export function createSignOutCoordinator(deps: CoordinatorDependencies) {
         const after = await drain();
         if (after.signedOut) throw new SignOutBlocked('Signed out');
         return value;
+      }),
+    withSession: <T>(
+      expected: SignOutContext,
+      load: () => Promise<{ account: CurrentAccount; context: SignOutContext } | null>,
+      action: () => Promise<T>,
+    ) =>
+      exclusive(async () => {
+        const check = async () => {
+          const state = await drain();
+          if (state.signedOut) throw new SignOutBlocked('Signed out');
+          const current = await load();
+          if (
+            !current ||
+            current.context.userId !== expected.userId ||
+            current.context.sessionId !== expected.sessionId ||
+            current.context.installationId !== expected.installationId
+          )
+            throw new SessionManagementSessionChanged('Session settings actor changed');
+          const after = await drain();
+          if (after.signedOut) throw new SignOutBlocked('Signed out');
+        };
+        await check();
+        try {
+          const value = await action();
+          await check();
+          return value;
+        } catch (error) {
+          await drain();
+          throw error;
+        }
       }),
     changePassword: (
       expected: SignOutContext,

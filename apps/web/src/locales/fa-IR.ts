@@ -2,6 +2,58 @@ import { authMessages } from '@tender/contracts';
 
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const messages = {
+  sessionSettings: 'نشست‌های فعال',
+  sessionDevice: (device: string, browser: string) => `${device} · ${browser}`,
+  sessionsHelp:
+    'نشست‌های فعال حساب خود را بررسی کنید. نام دستگاه و مرورگر تقریبی است؛ هویت دستگاه را تأیید نمی‌کند.',
+  sessionsActivityHelp:
+    'زمان فعالیت ثبت‌شده تقریبی است و با تمدید روزانهٔ نشست به‌روز می‌شود؛ زمان دقیق آخرین درخواست نیست.',
+  currentSession: 'این نشست',
+  otherSessions: 'نشست‌های دیگر',
+  noOtherSessions: 'نشست فعال دیگری ندارید.',
+  noSessionsOnPage: 'در این صفحه نشست دیگری باقی نمانده است. به صفحهٔ نخست برگردید.',
+  sessionsLoading: 'در حال بررسی نشست‌ها…',
+  sessionsUnavailable:
+    'فهرست نشست‌ها دریافت نشد؛ این پیام به معنی نبود نشست دیگر نیست. دوباره تلاش کنید.',
+  sessionsChanged: 'نشست حساب تغییر کرده است. فهرست را دوباره بررسی کنید.',
+  sessionsRefresh: 'بررسی دوبارهٔ نشست‌ها',
+  sessionsNext: 'صفحهٔ بعد',
+  sessionsFirst: 'صفحهٔ نخست',
+  revokeSession: 'پایان نشست',
+  revokeOtherSessions: 'پایان همهٔ نشست‌های دیگر',
+  revokeCurrentSession: 'خروج از این نشست',
+  revokeConfirm: 'تأیید پایان نشست',
+  revokeOneHelp: 'دسترسی نشست انتخاب‌شده پایان می‌یابد. در این نشست وارد می‌مانید.',
+  revokeOthersHelp: 'دسترسی همهٔ نشست‌های دیگر این حساب پایان می‌یابد. در این نشست وارد می‌مانید.',
+  revokeCurrentHelp:
+    'از این نشست خارج می‌شوید. اگر آفلاین باشید، خروج از سرور تا اتصال دوباره در انتظار می‌ماند.',
+  confirm: 'تأیید',
+  cancel: 'انصراف',
+  revokingSession: 'در حال پایان دادن به نشست…',
+  sessionRevoked: 'نشست انتخاب‌شده پایان یافت.',
+  otherSessionsRevoked: 'همهٔ نشست‌های دیگر پایان یافتند.',
+  sessionRevocationUncertain:
+    'نتیجهٔ پایان نشست تأیید نشد؛ ممکن است انجام شده باشد. فهرست را دوباره بررسی کنید. درخواست خودکار تکرار نمی‌شود.',
+  sessionActivity: (days: number) =>
+    days === 0
+      ? 'فعالیت ثبت‌شده: کمتر از یک روز پیش'
+      : `فعالیت ثبت‌شده: حدود ${days.toLocaleString('fa-IR')} روز پیش`,
+  sessionDeviceNames: {
+    android: 'اندروید',
+    ios: 'آی‌اواس',
+    windows: 'ویندوز',
+    macos: 'مک',
+    linux: 'لینوکس',
+    unknown: 'دستگاه نامشخص',
+  },
+  sessionBrowserNames: {
+    edge: 'اج',
+    firefox: 'فایرفاکس',
+    chrome: 'کروم',
+    safari: 'سافاری',
+    unknown: 'مرورگر نامشخص',
+  },
+
   invalidEmail: authMessages.invalidEmail,
   requestLimited: 'درخواست موقتاً محدود شده است.',
   signupFailed: 'درخواست انجام نشد. ایمیل شما حفظ شده است؛ دوباره تلاش کنید.',

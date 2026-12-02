@@ -36,6 +36,13 @@
       "when": 1795170796487,
       "tag": "0004_fantastic_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796210593617,
+      "tag": "0005_chemical_iceman",
+      "breakpoints": true
     }
   ]
 }
