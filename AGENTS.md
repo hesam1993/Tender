@@ -8,6 +8,9 @@ behavior. It contains the repository's engineering and workflow rules.
 ### Issue tracker
 
 Track epics and stories in GitHub Issues for `hesam1993/Tender`.
+Before starting any issue, assign it to `hesam1993` and update its GitHub
+status to In progress. At the end, update its actual status and check each
+acceptance criterion that has been verified as satisfied.
 See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
