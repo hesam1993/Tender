@@ -7,7 +7,7 @@ import {
 } from '@tender/contracts';
 import { PasswordRecoveryService } from '../dist/auth/password-recovery.service.js';
 import { AuthController } from '../dist/auth/auth.controller.js';
-import { admitAuthEmail, AuthRateLimit } from '../dist/auth/auth-email.js';
+import { requestAuthEmail, AuthRateLimit } from '../dist/auth/auth-email.js';
 
 test('recovery is strict email-only, normalized, and has a generic compatible accepted shape', () => {
   assert.deepEqual(authEmailSchema.parse({ email: ' User@Example.Test ' }), {
@@ -42,22 +42,33 @@ test('invalid recovery input cannot connect, and limited admission cannot reserv
     'https://tender.test',
   );
   await assert.rejects(service.submit({ email: 'bad' }, 'test'));
-  let queries = 0;
+  let released = false;
   await assert.rejects(
-    admitAuthEmail(
+    requestAuthEmail(
       {
-        async query() {
-          queries++;
-          return { rows: [{ retry: '12.1' }] };
+        pool: {
+          connect: async () => ({
+            async query(sql) {
+              if (sql.includes('AS retry')) return { rows: [{ retry: '12.1' }] };
+              return { rows: [] };
+            },
+            release() {
+              released = true;
+            },
+          }),
         },
       },
-      'reset:test',
-      3,
-      60,
+      {
+        email: 'user@example.test',
+        ip: '192.0.2.1',
+        origin: 'https://tender.test',
+        purpose: 'password-reset',
+      },
+      async () => assert.fail('IP-limited request reached account preparation'),
     ),
     (e) => e instanceof AuthRateLimit && e.retryAfter === 13,
   );
-  assert.equal(queries, 1);
+  assert.equal(released, true);
 });
 
 test('recovery transport denies CSRF/non-JSON and never logs request secrets on failure', async () => {
