@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { remainingRetrySeconds } from '@/lib/retry-after';
+import { remainingRetrySeconds } from '@/lib/auth-email-request';
 
 export function useRetryCountdown(scope: string) {
   const [retry, setRetry] = useState({ scope: '', deadline: 0 });

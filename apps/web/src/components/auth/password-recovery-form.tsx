@@ -7,59 +7,39 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel, FieldGroup, FieldError } from '@/components/ui/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { authEmailAcceptedSchema, authEmailSchema } from '@tender/contracts';
-import { useRetryCountdown } from '@/hooks/use-retry-countdown';
-import { retryAfterSeconds } from '@/lib/retry-after';
+import { authEmailSchema } from '@tender/contracts';
+import { useAuthEmailRequest } from '@/hooks/use-auth-email-request';
 import { RetryCountdown } from '@/components/auth/retry-countdown';
 export function PasswordRecoveryForm() {
   const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
-  const [pending, setPending] = useState(false);
   const [emailError, setEmailError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const busy = useRef(false);
-  const retry = useRetryCountdown(`recovery:${email.trim().toLowerCase()}`);
+  const emailRequest = useAuthEmailRequest(email, 'recovery');
+  const { pending } = emailRequest;
+  const message = {
+    idle: '',
+    pending: '',
+    accepted: messages.recoveryAccepted,
+    limited: messages.requestLimited,
+    failed: messages.recoveryFailed,
+    unavailable: messages.connectionFailed,
+  }[emailRequest.status];
   function validateEmail(value: string) {
     setEmailError(authEmailSchema.safeParse({ email: value }).success ? '' : messages.invalidEmail);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy.current || retry.remaining > 0) return;
+    if (emailRequest.blocked) return;
     const input = authEmailSchema.safeParse({ email });
     if (!input.success) {
       setEmailError(messages.invalidEmail);
       inputRef.current?.focus();
       return;
     }
-    busy.current = true;
-    setPending(true);
     setEmailError('');
-    setMessage('');
-    try {
-      const response = await fetch('/api/v1/auth/password-recovery-requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input.data),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(20000),
-      });
-      if (response.ok) {
-        const result = authEmailAcceptedSchema.safeParse(await response.json().catch(() => null));
-        if (!result.success) throw new Error('Invalid recovery response');
-        retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result.data.retryAfter));
-        setMessage(messages.recoveryAccepted);
-      } else if (response.status === 429) {
-        const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
-        retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
-        setMessage(messages.requestLimited);
-      } else setMessage(messages.recoveryFailed);
-    } catch {
-      setMessage(messages.connectionFailed);
-    } finally {
-      busy.current = false;
-      setPending(false);
-    }
+    await emailRequest.submit('/api/v1/auth/password-recovery-requests', input.data);
   }
+
   return (
     <section className="mx-auto flex flex-col gap-6">
       <h1 className="text-3xl font-semibold">{messages.requestRecovery}</h1>
@@ -80,7 +60,7 @@ export function PasswordRecoveryForm() {
               value={email}
               onChange={(event) => {
                 if (event.target.value.trim().toLowerCase() !== email.trim().toLowerCase())
-                  setMessage('');
+                  emailRequest.clearFeedback();
                 setEmail(event.target.value);
                 if (emailError) validateEmail(event.target.value);
               }}
@@ -90,12 +70,12 @@ export function PasswordRecoveryForm() {
             />
             {emailError ? <FieldError id="email-error">{emailError}</FieldError> : null}
           </Field>
-          <Button disabled={pending || retry.remaining > 0}>
+          <Button disabled={pending || emailRequest.remaining > 0}>
             {pending ? messages.sending : messages.requestRecoveryEmail}
           </Button>
         </FieldGroup>
       </form>
-      <RetryCountdown seconds={retry.remaining} />
+      <RetryCountdown seconds={emailRequest.remaining} />
       <div role="status" aria-live="polite">
         {message ? (
           <Alert role="presentation">

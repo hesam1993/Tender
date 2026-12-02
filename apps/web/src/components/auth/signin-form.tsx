@@ -17,7 +17,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RetryCountdown } from './retry-countdown';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
-import { retryAfterSeconds } from '@/lib/retry-after';
+import { retryAfterSeconds } from '@/lib/auth-email-request';
 import { announceSessionChange } from '@/lib/session-lifecycle';
 import { signOutCoordinator, SignOutBlocked } from '@/lib/sign-out-coordinator';
 import { SignOutNotice, useSignOutStatus } from './sign-out-lifecycle';

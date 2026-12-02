@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { retryAfterSeconds, remainingRetrySeconds } from '../src/lib/retry-after.ts';
+import { retryAfterSeconds, remainingRetrySeconds } from '../src/lib/auth-email-request.ts';
 
 test('server retry seconds and hourly limits take priority over the fallback', () => {
   assert.equal(retryAfterSeconds('3600', 60), 3600);
