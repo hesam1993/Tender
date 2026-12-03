@@ -26,12 +26,23 @@ Closes #<!-- owning issue -->
 - Affected flows and integration evidence:
 - Migrations and previous-version/queued-job compatibility (or verified none):
 
-## Release acceptance
+## Source promotion to main
 
-<!-- For develop → main, attach evidence required by .github/dependency-policy.md.
-     Otherwise state N/A. A missing staging/monitoring environment is a blocker. -->
+<!-- For develop → main: current candidate CI/security evidence, ancestry/up-to-date status,
+     required approving review and merge-commit authorization. Otherwise state N/A.
+     A source-only main merge does not require hosted staging or authorize deployment. -->
 
-- Candidate SHA, staging environment and critical automated-flow results:
+- Candidate SHA, included work and current CI/security evidence:
+- Required review, history synchronization and merge authorization:
+- Known production-deployment blockers / linked follow-up work:
+
+## Production deployment acceptance
+
+<!-- Complete before production deployment using .github/dependency-policy.md.
+     For source-only PRs, state "Not deploying; production acceptance remains pending".
+     Missing staging, monitoring or recovery evidence blocks deployment. -->
+
+- Staging environment, candidate SHA and critical automated-flow results:
 - Deployment/migration order, recovery owner and previous deployable version:
 - Monitoring window, abort thresholds and rollback procedure:
 

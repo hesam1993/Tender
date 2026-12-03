@@ -107,7 +107,7 @@ If activation or verification fails, set `CODEQL_ADVANCED_ENABLED=false` and res
 
 [Dependency policy](.github/dependency-policy.md) defines nightly proposals, related patch/minor groups, individual sensitive/major updates, manual review and release acceptance. The TypeScript compatibility hold remains explicit. Dependency PRs require the existing application checks plus both CodeQL analyses and its security gate, enforced through branch settings. [PR template](.github/PULL_REQUEST_TEMPLATE.md) captures review, migration, staging and recovery evidence; Dependabot PRs retain their own descriptions and need equivalent review evidence attached.
 
-The new schedule/groups become active after `.github/dependabot.yml` reaches main and the first scheduled job is verified. Existing PRs are not regrouped. Staging and monitoring are not provisioned by this policy; missing environment-specific evidence remains a release blocker.
+The new schedule/groups become active after `.github/dependabot.yml` reaches main and the first scheduled job is verified. Existing PRs are not regrouped. Source-only promotion to main requires current CI, ancestry and required review; it does not authorize deployment. Staging and monitoring are not provisioned by this policy; missing environment-specific staging, monitoring and recovery evidence blocks production deployment.
 
 ## Branches and repository policy
 
