@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev:all": "pnpm install --frozen-lockfile && pnpm infra:up --wait --wait-timeout 60 && pnpm db:migrate && pnpm dev",
     "dev": "pnpm --filter \"./packages/*\" build && pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
@@ -14,6 +15,7 @@
     "format": "prettier --write .github apps packages scripts infra package.json pnpm-workspace.yaml tsconfig.base.json",
     "format:check": "prettier --check .github apps packages scripts infra package.json pnpm-workspace.yaml tsconfig.base.json",
     "ci:database": "node scripts/check-test-database.mjs",
+    "test:dev": "node --test scripts/test/dev-all.test.mjs",
     "test:ci": "node --test scripts/test/ci-database.test.mjs",
     "db:generate": "pnpm --filter @tender/database db:generate",
     "db:migrate": "pnpm --filter @tender/database db:migrate",

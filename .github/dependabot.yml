@@ -1,0 +1,19 @@
+# Publish on the default branch to activate these version-update checks.
+# Security-update PRs still use the default branch.
+version: 2
+updates:
+  # pnpm workspace manifests and lockfile are managed from the repository root.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    assignees:
+      - hesam1993
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    assignees:
+      - hesam1993
