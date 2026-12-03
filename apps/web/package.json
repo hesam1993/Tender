@@ -16,7 +16,7 @@
     "@radix-ui/react-direction": "1.2.0",
     "@tailwindcss/postcss": "4.3.5",
     "@tender/contracts": "workspace:*",
-    "better-auth": "1.7.21",
+    "better-auth": "1.7.29",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.72.0",
