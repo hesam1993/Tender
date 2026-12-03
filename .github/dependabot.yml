@@ -1,19 +1,47 @@
-# Publish on the default branch to activate these version-update checks.
-# Security-update PRs still use the default branch.
+# Publish on main to activate. Security updates use main independently.
+# Group boundaries and review/release procedure: .github/dependency-policy.md.
 version: 2
 updates:
-  # pnpm workspace manifests and lockfile are managed from the repository root.
   - package-ecosystem: npm
     directory: /
     target-branch: develop
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: '0 3 * * *'
+      timezone: Europe/Rome
     assignees:
       - hesam1993
+    open-pull-requests-limit: 5
+    # Observe routine releases before proposing them; security updates are separate.
+    cooldown:
+      default-days: 3
+    groups:
+      lint-and-format:
+        patterns: ['@eslint/*', 'eslint', 'eslint-*', 'typescript-eslint', 'prettier', 'globals']
+        update-types: [minor, patch]
+      browser-testing:
+        patterns: ['@playwright/*', 'playwright', '@testing-library/*']
+        update-types: [minor, patch]
+      ui-utilities:
+        patterns: ['class-variance-authority', 'clsx', 'lucide-react', 'tailwind-merge']
+        update-types: [minor, patch]
+    # codex.md: lift this hold only after validating Nest CLI compiler compatibility.
+    ignore:
+      - dependency-name: typescript
+        versions: ['>6.0.3']
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: '0 3 * * *'
+      timezone: Europe/Rome
     assignees:
       - hesam1993
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 3
+    groups:
+      actions-patch-minor:
+        patterns: ['*']
+        update-types: [minor, patch]

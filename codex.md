@@ -29,6 +29,10 @@ The pnpm workspace contains a Next.js frontend, NestJS API, background worker, a
 - Update the ignored local `HANDOFF.md` after each completed implementation, validation, branch/merge, and commit step, before proceeding. Record actual results and remaining work without secrets; never stage the handoff.
 - Before committing, verify the active story branch and staged changes. Follow the standing feature/bug PR publication authorization above; merging still requires user authorization.
 
+## Dependency review and release acceptance
+
+Before proposing, reviewing, merging or releasing dependency updates, read [.github/dependency-policy.md](.github/dependency-policy.md). It defines grouping, sensitive-update review, current-head validation, manual merge acceptance and staging/migration/recovery evidence. The policy does not provision staging or authorize deployment or automatic merging.
+
 ## Application validation preference
 
 The user permits automated E2E tests and considers them sufficient for browser-flow validation. Do not test the app directly through manual or ad hoc browser interaction, computer use, or standalone live-browser scripts. Use the committed automated E2E suite for UI behavior, with unit/integration tests and type/lint/build checks for other validation. Do not run design-preview tests.
