@@ -1,0 +1,58 @@
+import { z } from 'zod';
+import { profileMessages } from './locales/fa-IR.js';
+
+export const profileSessionHeader = 'X-Tender-Session-Id';
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const nameCharacters =
+  /^(?:(?=\p{Script=Latin})\p{L}(?:(?=\p{Script_Extensions=Latin})\p{M})*|(?=\p{Script=Arabic})\p{L}(?:(?=\p{Script_Extensions=Arabic})\p{M})*|[0-9۰-۹٠-٩ '\u2019\u200C-])+$/u;
+const halfSpaceTouchesNonArabic = /(?<!\p{Script=Arabic})\u200C|\u200C(?!\p{Script=Arabic})/u;
+const halfSpaceTouchesNonLetter = /(?<!\p{L})\u200C|\u200C(?!\p{L})/u;
+const invisible = /(?!\u200C)\p{Default_Ignorable_Code_Point}/u;
+
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .normalize()
+  .refine((value) => {
+    const unmarked = value.replace(/\p{M}/gu, '');
+    if (
+      !nameCharacters.test(value) ||
+      !/\p{L}/u.test(value) ||
+      invisible.test(value) ||
+      halfSpaceTouchesNonArabic.test(unmarked) ||
+      halfSpaceTouchesNonLetter.test(unmarked)
+    )
+      return false;
+    let length = 0;
+    const segments = segmenter.segment(value)[Symbol.iterator]();
+    while (!segments.next().done) {
+      if (++length > 40) return false;
+    }
+    return length >= 2;
+  }, profileMessages.displayNameRequirements);
+
+export const profileUpdateSchema = z.strictObject({
+  version: z.int().min(0).max(2147483647),
+  displayName: displayNameSchema,
+});
+
+export const profileFieldSchema = z.enum([
+  'displayName',
+  'city',
+  'neighborhood',
+  'playingLevel',
+  'playingGoals',
+  'weeklyAvailability',
+]);
+
+export type ProfileField = z.infer<typeof profileFieldSchema>;
+
+export const playerProfileSchema = z.object({
+  version: z.int().nonnegative(),
+  displayName: z.string().nullable(),
+  complete: z.boolean(),
+  missingFields: z.array(z.string()),
+});
+
+export type PlayerProfile = z.infer<typeof playerProfileSchema>;

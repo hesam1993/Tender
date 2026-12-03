@@ -219,3 +219,6 @@ export const sessionRevocationResultSchema = z.discriminatedUnion('status', [
     })
     .strict(),
 ]);
+
+export * from './profile.js';
+export { profileMessages } from './locales/fa-IR.js';

@@ -144,3 +144,11 @@ export const mailOutbox = pgTable('auth_mail_outbox', {
   sentAt: timestamp('sent_at', { withTimezone: true }),
   ...dates(),
 });
+
+export const playerProfile = pgTable('player_profile', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  displayName: text('display_name').notNull(),
+  version: integer('version').notNull().default(1),
+});

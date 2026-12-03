@@ -1,0 +1,64 @@
+import { Body, Controller, Get, Inject, Logger, Patch, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { ZodError } from 'zod';
+import { profileMessages, profileSessionHeader } from '@tender/contracts';
+import { SessionUnauthorized } from '../auth/session.service.js';
+import { messages } from '../locales/fa-IR.js';
+import { ProfileService, ProfileSessionChanged } from './profile.service.js';
+
+@Controller('profile')
+export class ProfileController {
+  private readonly logger = new Logger(ProfileController.name);
+
+  constructor(@Inject(ProfileService) private readonly profile: ProfileService) {}
+
+  @Get()
+  read(@Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () =>
+      res.json(await this.profile.read(this.cookies(req), req.get(profileSessionHeader))),
+    );
+  }
+
+  @Patch()
+  update(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('application/json'))
+        return res.status(403).json({ message: messages.forbidden });
+      const result = await this.profile.update(
+        this.cookies(req),
+        req.get(profileSessionHeader),
+        body,
+      );
+      return result.status === 'saved' ? res.json(result.profile) : res.status(409).json(result);
+    });
+  }
+
+  private cookies(req: Request) {
+    return new Headers({ cookie: req.headers.cookie ?? '' });
+  }
+
+  private async respond(res: Response, action: () => Promise<unknown>) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Cookie, X-Tender-Session-Id');
+    try {
+      return await action();
+    } catch (error) {
+      if (error instanceof SessionUnauthorized)
+        return res.status(401).json({ message: messages.sessionRequired });
+      if (error instanceof ProfileSessionChanged)
+        return res.status(409).json({ status: 'session-changed' });
+      if (error instanceof ZodError) {
+        const nameError = error.issues.some((issue) => issue.path[0] === 'displayName');
+        return res
+          .status(400)
+          .json(
+            nameError
+              ? { field: 'displayName', message: profileMessages.displayNameRequirements }
+              : { message: messages.invalidInput },
+          );
+      }
+      this.logger.error({ event: 'profile.operation_failed' });
+      return res.status(503).json({ message: messages.connectionFailed });
+    }
+  }
+}

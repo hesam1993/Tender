@@ -1,4 +1,4 @@
-import { authMessages } from '@tender/contracts';
+import { authMessages, profileMessages } from '@tender/contracts';
 
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const messages = {
@@ -118,6 +118,24 @@ export const messages = {
     'اگر این نشانی واجد شرایط باشد، ایمیل تأیید ارسال می‌شود. صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. می‌توانید دوباره درخواست تأیید بدهید. اگر ایمیل شما تأیید شده است، وارد شوید.',
   accountTitle: 'حساب شما',
   accountVerified: 'ایمیل شما تأیید شده و حساب فعال است.',
+  playerIdentity: 'هویت بازیکن',
+  profileAvatarPlaceholder: 'نمایهٔ پیش‌فرض',
+  displayName: 'نام نمایشی',
+  displayNameRequirements: profileMessages.displayNameRequirements,
+  profileLoading: 'در حال دریافت نام نمایشی…',
+  profileLoadFailed: 'نام نمایشی دریافت نشد.',
+  profileRetryLoad: 'دریافت دوبارهٔ نام',
+  profileSaving: 'در حال ذخیرهٔ نام…',
+  profileSave: 'ذخیرهٔ نام',
+  profileSaved: 'نام نمایشی ذخیره شد.',
+  profileConflict:
+    'پروفایل از زمان شروع ویرایش تغییر کرده است. نام واردشده را ذخیره کنید یا نام ذخیره‌شده را به کار ببرید.',
+  profileSavedName: 'نام ذخیره‌شده:',
+  profileNoName: 'هنوز نامی ذخیره نشده است.',
+  profileSaveDraft: 'ذخیرهٔ نام واردشده',
+  profileUseSaved: 'استفاده از نام ذخیره‌شده',
+  profileSaveRejected: 'نام نمایشی ذخیره نشد. نام واردشده حفظ شده است.',
+  profileSaveUnconfirmed: 'ذخیره شدن نام تأیید نشد. نام واردشده حفظ شده است.',
   accountFeaturesUnavailable: 'تکمیل پروفایل و کشف بازیکن هنوز در دسترس نیستند.',
   accountLoading: 'در حال بررسی حساب…',
   sessionRequired: 'برای دسترسی به حساب، وارد شوید.',
