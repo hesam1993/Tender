@@ -31,20 +31,26 @@ Required checks on develop and main:
 
 Keep strict/up-to-date checks and administrator enforcement. Preserve existing review/ruleset requirements, especially main's approving review. Workflow YAML alone does not configure branch protection. Both CodeQL languages must upload successful analyses at the current PR merge SHA; a neutral/missing-configuration gate or skipped rollout job is not coverage evidence. Existing unrelated findings require triage, not dismissal to clear a merge gate.
 
-## Release acceptance: develop → main
+## Source promotion: develop → main
 
-Create a release PR with the exact dependency versions, included work issues, current-head CI and security evidence. Use a merge commit for releases and synchronization; keep shared history intact. Before approving release acceptance, attach:
+Publishing code/configuration to main requires the final candidate's current application/security checks, shared ancestry/up-to-date constraints, required approving review, complete issue/PR metadata and explicit merge authorization. Record the included versions and issues, compatibility/migration review and known deployment blockers. Use Create a merge commit and preserve shared history; synchronize main-only changes into develop through a history-preserving PR as needed.
 
-- **Staging evidence:** target/environment, candidate SHA, configuration differences, test-run links and results for signup/email verification, sign-in/sign-out, password reset/change, session expiry/revocation, mail delivery/retries and scheduled session cleanup. Run the relevant committed automated tests with synthetic accounts/data. Include the Persian RTL/mobile flows for frontend updates. A flow that cannot be exercised remains an explicit release blocker.
+Hosted staging is not a prerequisite for this source-only promotion. A main merge publishes code/configuration and may activate repository automation such as Dependabot; it does not authorize or perform an application deployment. Keep any production-deployment acceptance work explicit and open. If a future workflow deploys automatically from main, it must enforce the production gate below before deployment proceeds.
+
+## Production deployment acceptance
+
+Before deploying the candidate to production, attach and obtain explicit acceptance of:
+
+- **Staging evidence:** target/environment, candidate SHA, configuration differences, test-run links and results for signup/email verification, sign-in/sign-out, password reset/change, session expiry/revocation, mail delivery/retries and scheduled session cleanup. Run the relevant committed automated tests with synthetic accounts/data. Include the Persian RTL/mobile flows for frontend updates. A flow that cannot be exercised remains an explicit production-deployment blocker.
 - **Migration and compatibility:** schema and job-contract changes (or an explicit none), rehearsed previous-version/queued-job compatibility, expansion/deployment order, expected locks/runtime, backup/restore evidence where relevant, and success/abort criteria.
 - **Rollout and recovery:** owner, previous deployable artifact/version, rollback commands or corrective-forward procedure, and whether the previous app can use the migrated schema and queued jobs. A database restore requires a separate data-recovery decision; an app rollback does not reverse a migration.
-- **Monitoring:** before release, choose an observation window and explicit abort thresholds for API errors/latency, auth failures, mail/outbox retries, failed/old queued jobs and cleanup completion. Record the comparison with the prior deployment and who owns rollback. CodeQL and CI do not measure production health.
+- **Monitoring:** before production deployment, choose an observation window and explicit abort thresholds for API errors/latency, auth failures, mail/outbox retries, failed/old queued jobs and cleanup completion. Record the comparison with the prior deployment and who owns rollback. CodeQL and CI do not measure production health.
 
-A maintainer merges the approved release with Create a merge commit after required checks and reviews pass. The release commit publishes code/configuration; record deployment and post-deployment observations separately. Synchronize main-only changes/release ancestry into develop through a history-preserving PR as needed before the next strict release.
+After the production evidence is accepted, the deployment owner follows the recorded rollout, verifies success/abort criteria and records post-deployment observations. Neither a green pipeline nor a main merge substitutes for this acceptance. Source promotion and production deployment have separate authorizations.
 
 ## Current infrastructure boundary
 
-This repository has local services and GitHub-hosted CI; it has no configured staging deployment or production monitoring workflow. CI starts test fixtures and is not proof of staging or production acceptance. Until staging and monitoring are provisioned, the environment-specific release evidence above must be supplied explicitly; record the missing evidence as a blocker rather than checking it off. This policy adds no deployment credentials, creates no hosting resources and claims no completed staging run.
+This repository has local services and GitHub-hosted CI; it has no configured staging deployment or production monitoring workflow. CI starts test fixtures and is not proof of staging or production acceptance. Source-only promotion to main may proceed when its CI/review/ancestry requirements are met. Production deployment remains blocked until staging, monitoring, recovery ownership and the environment-specific evidence above are supplied and accepted. This policy adds no deployment credentials, creates no hosting resources and claims no completed staging run.
 
 ## References
 

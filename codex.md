@@ -31,7 +31,7 @@ The pnpm workspace contains a Next.js frontend, NestJS API, background worker, a
 
 ## Dependency review and release acceptance
 
-Before proposing, reviewing, merging or releasing dependency updates, read [.github/dependency-policy.md](.github/dependency-policy.md). It defines grouping, sensitive-update review, current-head validation, manual merge acceptance and staging/migration/recovery evidence. The policy does not provision staging or authorize deployment or automatic merging.
+Before proposing, reviewing or merging dependency updates, promoting code to main, or planning a production deployment, read [.github/dependency-policy.md](.github/dependency-policy.md). It defines separate source-promotion and production-deployment gates, grouping, sensitive-update review and compatibility/recovery evidence. The policy does not provision staging or authorize deployment or automatic merging.
 
 ## Application validation preference
 
