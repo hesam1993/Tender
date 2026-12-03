@@ -1,11 +1,25 @@
 import { playerProfileSchema, profileSessionHeader, type PlayerProfile } from '@tender/contracts';
 
+import { SignOutBlocked, signOutCoordinator } from './sign-out-coordinator';
+
 type NameUpdate = { displayName: string; version: number };
 type ProfileResult =
   | { status: 'current' | 'profile-conflict'; profile: PlayerProfile }
   | { status: 'invalid-name' | 'session-changed' | 'rejected' | 'unavailable' };
 
 export async function requestPlayerProfile(
+  sessionId: string,
+  signal: AbortSignal,
+  update?: NameUpdate,
+): Promise<ProfileResult> {
+  try {
+    return await signOutCoordinator.access(() => sendProfileRequest(sessionId, signal, update));
+  } catch (error) {
+    return { status: error instanceof SignOutBlocked ? 'session-changed' : 'unavailable' };
+  }
+}
+
+async function sendProfileRequest(
   sessionId: string,
   signal: AbortSignal,
   update?: NameUpdate,

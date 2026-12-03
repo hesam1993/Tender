@@ -70,6 +70,8 @@ test('verified players can save a name, resolve stale edits, and recover interru
   await otherSave(1, 'سارا');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(input).toHaveValue('Sara');
+  await page.evaluate(() => window.dispatchEvent(new Event('tender:session-invalidated')));
+  await expect(input).toHaveValue('Sara');
   await save.click();
   await expect(editor.getByText('سارا', { exact: true })).toBeVisible();
   await expect(input).toHaveValue('Sara');
@@ -80,6 +82,7 @@ test('verified players can save a name, resolve stale edits, and recover interru
   await expect(editor.getByText('سارا احمدی', { exact: true })).toBeVisible();
   await editor.getByRole('button', { name: 'استفاده از نام ذخیره‌شده' }).click();
   await expect(input).toHaveValue('سارا احمدی');
+  await expect(input).toBeFocused();
 
   await input.fill('Sara');
   await page.route(
@@ -103,4 +106,33 @@ test('verified players can save a name, resolve stale edits, and recover interru
   await expect(saved).toBeVisible();
   await page.reload();
   await expect(input).toHaveValue('Sara-2');
+
+  await page.route('**/api/v1/profile', (route) => route.abort(), { times: 1 });
+  await save.click();
+  await expect(editor.getByText('ذخیره شدن نام تأیید نشد. نام واردشده حفظ شده است.')).toBeVisible();
+  await expect(saved).toHaveCount(0);
+
+  const context = await page.request.post('/api/v1/auth/sign-out-context', {
+    headers: { Origin: origin },
+    data: {},
+  });
+  expect(context.status()).toBe(200);
+  const { installationId, userId, sessionId } = await context.json();
+  let writesWhileLocked = 0;
+  await page.route('**/api/v1/profile', (route) => {
+    if (route.request().method() === 'PATCH') writesWhileLocked++;
+    return route.continue();
+  });
+  await page.route('**/api/v1/auth/sign-out', (route) => route.abort());
+  await input.fill('Unsaved');
+  // Model an intent already persisted by another tab before its notification arrives.
+  await page.evaluate(
+    (intent) => {
+      localStorage.setItem(`tender.signout.pending.${intent.operationId}`, JSON.stringify(intent));
+    },
+    { installationId, userId, sessionId, operationId: randomUUID(), version: 1 },
+  );
+  await save.click();
+  await expect(editor).toHaveCount(0);
+  expect(writesWhileLocked).toBe(0);
 });

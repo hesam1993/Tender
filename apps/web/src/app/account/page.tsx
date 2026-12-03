@@ -85,7 +85,7 @@ export default function AccountPage() {
   useEffect(() => {
     void load(true);
     const invalidate = () => {
-      setProfileSessionId(null);
+      // Hide while checking the session and keep the draft if this session is still valid.
       setAccountIdentity(null);
       void load();
     };

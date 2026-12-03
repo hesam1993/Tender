@@ -72,6 +72,7 @@ export function PlayerIdentityEditor({
       return;
     }
 
+    input.current?.focus();
     setStatus('saving');
     const result = await requestPlayerProfile(sessionId, signal, {
       version: profile.version,
@@ -94,7 +95,11 @@ export function PlayerIdentityEditor({
       const recovered = await requestPlayerProfile(sessionId, signal);
       if (signal.aborted) return;
       if (recovered.status === 'session-changed') onSessionChanged();
-      else if (recovered.status === 'current' && recovered.profile.displayName === parsed.data)
+      else if (
+        recovered.status === 'current' &&
+        recovered.profile.version > profile.version &&
+        recovered.profile.displayName === parsed.data
+      )
         accept(recovered.profile, 'saved');
       else if (recovered.status === 'current' && recovered.profile.version !== profile.version)
         showConflict(recovered.profile);
@@ -146,7 +151,7 @@ export function PlayerIdentityEditor({
       ) : (
         <form onSubmit={submit} noValidate aria-busy={saving}>
           <FieldGroup className="gap-4">
-            <Field data-invalid={invalid} data-disabled={saving}>
+            <Field data-invalid={invalid}>
               <FieldLabel htmlFor="player-display-name">{messages.displayName}</FieldLabel>
               <Input
                 ref={input}
@@ -155,7 +160,7 @@ export function PlayerIdentityEditor({
                 autoComplete="nickname"
                 aria-invalid={invalid}
                 aria-describedby={invalid ? 'display-name-error' : undefined}
-                disabled={saving}
+                readOnly={saving}
                 value={draft}
                 onChange={(event) => {
                   setDraft(event.target.value);
@@ -183,7 +188,14 @@ export function PlayerIdentityEditor({
                 <Button type="button" onClick={() => void save()}>
                   {messages.profileSaveDraft}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => accept(profile, 'ready')}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    input.current?.focus();
+                    accept(profile, 'ready');
+                  }}
+                >
                   {messages.profileUseSaved}
                 </Button>
               </div>

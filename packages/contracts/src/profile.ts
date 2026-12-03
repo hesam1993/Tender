@@ -5,7 +5,7 @@ export const profileSessionHeader = 'X-Tender-Session-Id';
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const nameCharacters =
-  /^(?:(?=[\p{Script=Latin}\p{Script=Arabic}])\p{L}\p{M}*|[0-9۰-۹٠-٩ '\u2019\u200C-])+$/u;
+  /^(?:(?=\p{Script=Latin})\p{L}(?:(?=\p{Script_Extensions=Latin})\p{M})*|(?=\p{Script=Arabic})\p{L}(?:(?=\p{Script_Extensions=Arabic})\p{M})*|[0-9۰-۹٠-٩ '\u2019\u200C-])+$/u;
 const halfSpaceTouchesNonArabic = /(?<!\p{Script=Arabic})\u200C|\u200C(?!\p{Script=Arabic})/u;
 const halfSpaceTouchesNonLetter = /(?<!\p{L})\u200C|\u200C(?!\p{L})/u;
 const invisible = /(?!\u200C)\p{Default_Ignorable_Code_Point}/u;

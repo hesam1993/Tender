@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Patch, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Logger, Patch, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { profileMessages, profileSessionHeader } from '@tender/contracts';
@@ -8,6 +8,8 @@ import { ProfileService, ProfileSessionChanged } from './profile.service.js';
 
 @Controller('profile')
 export class ProfileController {
+  private readonly logger = new Logger(ProfileController.name);
+
   constructor(@Inject(ProfileService) private readonly profile: ProfileService) {}
 
   @Get()
@@ -55,7 +57,7 @@ export class ProfileController {
               : { message: messages.invalidInput },
           );
       }
-      console.error('Profile operation failed. Check database/service availability.');
+      this.logger.error({ event: 'profile.operation_failed' });
       return res.status(503).json({ message: messages.connectionFailed });
     }
   }
