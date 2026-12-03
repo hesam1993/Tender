@@ -43,6 +43,13 @@
       "when": 1796210593617,
       "tag": "0005_chemical_iceman",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796310620725,
+      "tag": "0006_player_profile",
+      "breakpoints": true
     }
   ]
 }

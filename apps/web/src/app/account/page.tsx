@@ -17,10 +17,12 @@ import {
   SignOutBlocked,
   signOutStateEvent,
 } from '@/lib/sign-out-coordinator';
+import { PlayerIdentityEditor } from '@/components/profile/player-identity-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 
 export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
+  const [profileSessionId, setProfileSessionId] = useState<string | null>(null);
   const [context, setContext] = useState<SignOutContext | null>(null);
   const [status, setStatus] = useState<
     'loading' | 'ready' | 'unauthorized' | 'reauthenticate' | 'unavailable' | 'locked'
@@ -47,17 +49,20 @@ export default function AccountPage() {
       );
       if (current !== generation.current || controller.signal.aborted) return;
       if (!result) {
+        setProfileSessionId(null);
         setAccountIdentity(null);
         setStatus('reauthenticate');
         return;
       }
       setAccountIdentity({ userId: result.account.user.id, sessionId: result.account.session.id });
+      setProfileSessionId(result.account.session.id);
       setAccount(result.account);
       setContext(result.context);
       setStatus('ready');
     } catch (error) {
       if (current === generation.current && !controller.signal.aborted) {
         if (error instanceof SignOutBlocked) {
+          setProfileSessionId(null);
           setAccountIdentity(null);
           setStatus(signOutCoordinator.status() === 'signed-out' ? 'unauthorized' : 'locked');
         } else setStatus('unavailable');
@@ -67,6 +72,7 @@ export default function AccountPage() {
   async function logout() {
     if (!context) return;
     const origin = context;
+    setProfileSessionId(null);
     hide();
     setStatus('locked');
     try {
@@ -79,6 +85,7 @@ export default function AccountPage() {
   useEffect(() => {
     void load(true);
     const invalidate = () => {
+      setProfileSessionId(null);
       setAccountIdentity(null);
       void load();
     };
@@ -88,6 +95,7 @@ export default function AccountPage() {
     const lockChanged = () => {
       const state = signOutCoordinator.status();
       if (state === 'pending' || state === 'storage-error' || state === 'signed-out') {
+        setProfileSessionId(null);
         hide();
         setStatus(state === 'signed-out' ? 'unauthorized' : 'locked');
       }
@@ -152,6 +160,17 @@ export default function AccountPage() {
                   : messages.sessionUnavailable}
           </AlertDescription>
         </Alert>
+      ) : null}
+      {profileSessionId ? (
+        <PlayerIdentityEditor
+          key={profileSessionId}
+          sessionId={profileSessionId}
+          visible={account !== null}
+          onSessionChanged={() => {
+            setProfileSessionId(null);
+            void load();
+          }}
+        />
       ) : null}
       <Button
         onClick={() => void load(true)}
