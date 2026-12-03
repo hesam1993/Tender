@@ -14,10 +14,14 @@ acceptance criterion that has been verified as satisfied.
 Create dedicated branches only for features and bugs, linked in the
 GitHub issue’s Development section; epics have no branches. Verify the
 branch link when resuming feature or bug work. When ready, open a linked
-pull request targeting `develop`. Before every push, fetch and rebase the
-branch onto the latest `origin/develop`; resolve conflicts and rerun affected
-checks before publishing.
-Read `docs/agents/issue-tracker.md` when creating or resuming tracked work.
+pull request targeting `develop`. Rebase feature/bug topic branches onto
+latest `origin/develop` before pushing and rerun affected checks. Squash
+feature/bug PRs; use merge commits for releases and main/develop synchronization.
+Preserve synchronization merge ancestry and never rewrite shared branches.
+Every PR must include assignee, Tender Project, linked issue and development
+branch, scope, validation evidence, and risks. Verify metadata before reporting
+it ready. Read `docs/agents/issue-tracker.md` when creating or resuming tracked
+work or opening/updating a PR.
 
 ### Triage labels
 
