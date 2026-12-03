@@ -87,6 +87,22 @@ Failed-browser diagnostics are uploaded for seven days from `apps/web/playwright
 
 After the workflow is published and its first PR run registers the check names, require `Static checks and build`, `Backend tests`, and `Browser tests` on both `develop` and `main`. Enable strict/up-to-date checks and enforcement for administrators, preserving unrelated repository settings. Workflow files alone do not enable branch protection. This initial pipeline does not deploy applications.
 
+## CodeQL scanning and migration
+
+`.github/workflows/codeql.yml` scans GitHub Actions and JavaScript/TypeScript on pull requests into `develop`/`main`, pushes to those branches, and a weekly schedule on the default branch. Manual dispatch supports baseline scans. It uses `pull_request` (including Dependabot), no secrets or application build, pinned actions and job-scoped upload permission. It does not execute dependency install scripts or PR-controlled build commands.
+
+The repository variable `CODEQL_ADVANCED_ENABLED=true` is a rollout interlock. Until it is set, the advanced jobs are skipped and existing Default Setup must remain enabled. A skipped job is **not** evidence of successful analysis. Default Setup blocks advanced uploads, so do not enable both modes together.
+
+Roll out in this order:
+
+1. Review and squash the owning bug PR into `develop`; promote `develop` to `main` through an approved **merge-commit** PR. Confirm this exact workflow exists on both remote branches. Keep Default Setup active throughout publication.
+2. Save the current Default Setup configuration (`gh api repos/hesam1993/Tender/code-scanning/default-setup`). During the controlled handover, disable it with `gh api --method PATCH repos/hesam1993/Tender/code-scanning/default-setup -f state=not-configured`, then enable the repository variable with `gh variable set CODEQL_ADVANCED_ENABLED --repo hesam1993/Tender --body true`. Do not change branch protections or dismiss alerts.
+3. Dispatch baseline runs with `gh workflow run codeql.yml --repo hesam1993/Tender --ref develop` and repeat with `--ref main`. Wait for **both language jobs** to succeed on each branch. Verify successful CodeQL analyses at each current branch SHA using `gh api 'repos/hesam1993/Tender/code-scanning/analyses?ref=refs%2Fheads%2Fdevelop&per_page=100'` (repeat for `main`); require both `/language:actions` and `/language:javascript-typescript` categories with empty `error` fields. A workflow conclusion alone is insufficient.
+4. Refresh each existing affected Dependabot PR through GitHub's reopen action or Dependabot's rebase command so a new `pull_request` event uses the published workflow. For PR #43, inspect `gh api 'repos/hesam1993/Tender/code-scanning/analyses?ref=refs%2Fpull%2F43%2Fmerge&per_page=100'`. Match both successful categories to the PR's **current merge SHA**, obtained from `gh api repos/hesam1993/Tender/pulls/43 --jq .merge_commit_sha`. Confirm the security check no longer reports missing configurations; repeat for the other affected PRs. Do not equate old scans, a neutral gate or passing application CI with coverage.
+5. If obsolete Default Setup configurations still produce warnings, inspect the branch's code-scanning configurations and remove only the retired Default Setup configuration after replacement coverage has been verified. Preserve the active advanced configuration and review existing alerts; this is not permission to dismiss findings.
+
+If activation or verification fails, set `CODEQL_ADVANCED_ENABLED=false` and restore Default Setup using `gh api --method PATCH repos/hesam1993/Tender/code-scanning/default-setup -f state=configured`. Verify its baseline scan succeeds before leaving the handover. Record the failure and keep the migration issue open. The workflow can remain staged while the problem is investigated; no application or database rollback is needed.
+
 ## Branches and repository policy
 
 `main` is the release branch; `develop` integrates accepted work. Story branches use `story/<STORY-ID>-<short-description>`. AUTH-01 through AUTH-09 are accepted and integrated. AUTH-10 (session review and selective revocation) is next and has not started.
