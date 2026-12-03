@@ -103,6 +103,12 @@ Roll out in this order:
 
 If activation or verification fails, set `CODEQL_ADVANCED_ENABLED=false` and restore Default Setup using `gh api --method PATCH repos/hesam1993/Tender/code-scanning/default-setup -f state=configured`. Verify its baseline scan succeeds before leaving the handover. Record the failure and keep the migration issue open. The workflow can remain staged while the problem is investigated; no application or database rollback is needed.
 
+## Dependency maintenance
+
+[Dependency policy](.github/dependency-policy.md) defines nightly proposals, related patch/minor groups, individual sensitive/major updates, manual review and release acceptance. The TypeScript compatibility hold remains explicit. Dependency PRs require the existing application checks plus both CodeQL analyses and its security gate, enforced through branch settings. [PR template](.github/PULL_REQUEST_TEMPLATE.md) captures review, migration, staging and recovery evidence; Dependabot PRs retain their own descriptions and need equivalent review evidence attached.
+
+The new schedule/groups become active after `.github/dependabot.yml` reaches main and the first scheduled job is verified. Existing PRs are not regrouped. Source-only promotion to main requires current CI, ancestry and required review; it does not authorize deployment. Staging and monitoring are not provisioned by this policy; missing environment-specific staging, monitoring and recovery evidence blocks production deployment.
+
 ## Branches and repository policy
 
 `main` is the release branch; `develop` integrates accepted work. Story branches use `story/<STORY-ID>-<short-description>`. AUTH-01 through AUTH-09 are accepted and integrated. AUTH-10 (session review and selective revocation) is next and has not started.

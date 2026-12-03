@@ -33,7 +33,6 @@ test(
         connectionString: url.toString(),
         schema: queueSchema,
         cronMonitorIntervalSeconds: 1,
-        cronWorkerIntervalSeconds: 1,
         superviseIntervalSeconds: 1,
       });
       b.on('error', () => {});
@@ -196,9 +195,10 @@ test(
           assert.equal(schedule.timezone, 'UTC');
           assert.equal(schedule.options.missed, 'once');
           assert.deepEqual(schedule.data, { version: 1 });
-          // Only the isolated queue metadata simulates downtime; no production clock or auth policy changes.
+          // Backdate the dispatch cursor too: the missed occurrence must be newer than the last sent slot.
+          // Only isolated queue metadata simulates downtime; no production clock or auth policy changes.
           await admin.pool.query(
-            `UPDATE ${queueSchema}.schedule SET created_on=clock_timestamp()-interval '3 days',updated_on=clock_timestamp()-interval '3 days'; UPDATE ${queueSchema}.version SET cron_on=clock_timestamp()-interval '2 days'`,
+            `UPDATE ${queueSchema}.schedule SET created_on=clock_timestamp()-interval '3 days',updated_on=clock_timestamp()-interval '3 days',sent_on=clock_timestamp()-interval '3 days'; UPDATE ${queueSchema}.version SET cron_on=clock_timestamp()-interval '2 days'`,
           );
           const scheduled = await waitFor(async () => {
             const [s] = await first.getSchedules(sessionCleanupQueue);
