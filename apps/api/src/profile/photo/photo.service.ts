@@ -13,7 +13,7 @@ type Session = { headers: Headers; expectedSessionId: string | undefined };
 
 async function currentPhoto(client: PoolClient, userId: string): Promise<ProfilePhotoState> {
   const { rows } = await client.query<ProfilePhotoState>(
-    'SELECT version, photo_id AS "photoId" FROM player_profile WHERE user_id = $1',
+    'SELECT version, photo_id AS "photoId" FROM player_profile WHERE user_id = $1 AND display_name IS NOT NULL',
     [userId],
   );
   return rows[0] ?? { version: 0, photoId: null };

@@ -224,3 +224,4 @@ export * from './profile.js';
 export { profileMessages } from './locales/fa-IR.js';
 export * from './profile-photo.js';
 export * from './catalog.js';
+export * from './profile-location.js';

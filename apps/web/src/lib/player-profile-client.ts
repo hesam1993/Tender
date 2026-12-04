@@ -1,16 +1,31 @@
-import { playerProfileSchema, profileSessionHeader, type PlayerProfile } from '@tender/contracts';
+import {
+  locationChoicesSchema,
+  playerProfileSchema,
+  profileSessionHeader,
+  type LocationChoice,
+  type PlayerProfile,
+  type ProfileLocationUpdate,
+} from '@tender/contracts';
 
 import { SignOutBlocked, signOutCoordinator } from './sign-out-coordinator';
 
-type NameUpdate = { displayName: string; version: number };
+type ProfileUpdate = { displayName: string; version: number } | ProfileLocationUpdate;
 type ProfileResult =
   | { status: 'current' | 'profile-conflict'; profile: PlayerProfile }
-  | { status: 'invalid-name' | 'session-changed' | 'rejected' | 'unavailable' };
+  | {
+      status:
+        | 'invalid-name'
+        | 'invalid-location'
+        | 'location-confirmation-required'
+        | 'session-changed'
+        | 'rejected'
+        | 'unavailable';
+    };
 
 export async function requestPlayerProfile(
   sessionId: string,
   signal: AbortSignal,
-  update?: NameUpdate,
+  update?: ProfileUpdate,
 ): Promise<ProfileResult> {
   try {
     return await signOutCoordinator.access(() => sendProfileRequest(sessionId, signal, update));
@@ -22,12 +37,13 @@ export async function requestPlayerProfile(
 async function sendProfileRequest(
   sessionId: string,
   signal: AbortSignal,
-  update?: NameUpdate,
+  update?: ProfileUpdate,
 ): Promise<ProfileResult> {
   const headers = new Headers({ [profileSessionHeader]: sessionId });
   if (update) headers.set('Content-Type', 'application/json');
   try {
-    const response = await fetch('/api/v1/profile', {
+    const path = update && 'cityId' in update ? '/api/v1/profile/location' : '/api/v1/profile';
+    const response = await fetch(path, {
       headers,
       cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
@@ -44,6 +60,11 @@ async function sendProfileRequest(
           if (body.status === 'profile-conflict' && 'profile' in body)
             return { status: 'profile-conflict', profile: playerProfileSchema.parse(body.profile) };
         }
+        if ('code' in body) {
+          if (body.code === 'invalid-location') return { status: 'invalid-location' };
+          if (body.code === 'location-confirmation-required')
+            return { status: 'location-confirmation-required' };
+        }
         if (response.status === 400 && 'field' in body && body.field === 'displayName')
           return { status: 'invalid-name' };
       }
@@ -54,4 +75,34 @@ async function sendProfileRequest(
     // A transport or decoding error can occur after the server commits the write.
   }
   return { status: 'unavailable' };
+}
+
+type LocationOptions =
+  | { status: 'ready'; options: LocationChoice[] }
+  | { status: 'unavailable' | 'session-changed' | 'invalid-location' };
+
+export async function requestLocationOptions(
+  sessionId: string,
+  signal: AbortSignal,
+  cityId?: string,
+): Promise<LocationOptions> {
+  const path = '/api/v1/profile/location/options';
+  try {
+    return await signOutCoordinator.access(async () => {
+      const response = await fetch(cityId ? path + '?' + new URLSearchParams({ cityId }) : path, {
+        headers: { [profileSessionHeader]: sessionId },
+        cache: 'no-store',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+      });
+      if (response.status === 401 || response.status === 409) return { status: 'session-changed' };
+      if (response.status === 400) return { status: 'invalid-location' };
+      if (!response.ok) return { status: 'unavailable' };
+      return {
+        status: 'ready',
+        options: locationChoicesSchema.parse(await response.json()).options,
+      };
+    });
+  } catch (error) {
+    return { status: error instanceof SignOutBlocked ? 'session-changed' : 'unavailable' };
+  }
 }

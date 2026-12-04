@@ -22,16 +22,16 @@ export function PlayerIdentityEditor({
   sessionId,
   visible,
   onSessionChanged,
-  onProfileVersion,
+  onProfileChange,
   avatarUrl,
-  photoVersion,
+  relatedVersion,
 }: {
   sessionId: string;
   visible: boolean;
   onSessionChanged: () => void;
-  onProfileVersion: (version: number) => void;
+  onProfileChange: (profile: PlayerProfile) => void;
   avatarUrl: string | null;
-  photoVersion: { from: number; to: number } | null;
+  relatedVersion: { from: number; to: number } | null;
 }) {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [draft, setDraft] = useState('');
@@ -41,15 +41,17 @@ export function PlayerIdentityEditor({
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (photoVersion)
+    if (relatedVersion)
       setProfile((current) =>
-        current?.version === photoVersion.from ? { ...current, version: photoVersion.to } : current,
+        current?.version === relatedVersion.from
+          ? { ...current, version: relatedVersion.to }
+          : current,
       );
-  }, [photoVersion]);
+  }, [relatedVersion]);
 
   function accept(current: PlayerProfile, nextStatus: 'ready' | 'saved') {
     setProfile(current);
-    onProfileVersion(current.version);
+    onProfileChange(current);
     setDraft(current.displayName ?? '');
     setInvalid(false);
     setStatus(nextStatus);

@@ -116,7 +116,8 @@ Discovery uses a Tinder-style photo-first stacked deck. Physical left swipe pass
 - Persian (`fa-IR`) remains the implemented default. Preserve RTL/Vazirmatn and approved wording. Adding translation files does not authorize new locales, a language selector, or product-policy changes.
 - Keep complete sentences and typed interpolation functions in catalogs; do not concatenate translated sentence fragments. Keep user-provided data separate and preserve `bdi`/LTR isolation for email addresses and URLs.
 - Share contract/validation copy through `@tender/contracts` where needed; web, API and worker catalogs own their presentation copy. Preserve existing v1 response text and the 30-day compatibility window when extracting translations.
-- Run the localization ESLint guard with `pnpm lint`. It rejects inline Persian literals outside catalogs, nonempty JSX text and literal user-facing JSX attributes. Protocol identifiers, routes, CSS, redacted operational logs, test fixtures/assertions and documentation are not product translations. Keep independent literal expectations in tests where they protect approved wording.
+- In E2E tests, import the active locale catalog and use its message keys for every user-facing label, accessible name, message, and text assertion. Use literal values for test data such as player names and catalog fixture entries.
+- Run the localization ESLint guard with `pnpm lint`. It rejects inline Persian literals outside catalogs, nonempty JSX text and literal user-facing JSX attributes in application source.
 
 ## Persian and RTL-first design
 

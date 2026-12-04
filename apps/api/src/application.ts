@@ -5,11 +5,16 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, type NestApplicationOptions } from '@nestjs/common';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import type { ProfileLocationCatalog } from './profile/profile-location-catalog.js';
+
 export async function createApplication(
   options?: NestApplicationOptions,
-  lifecycle: { shutdownHooks?: boolean } = {},
+  lifecycle: { shutdownHooks?: boolean; locationCatalog?: ProfileLocationCatalog } = {},
 ) {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, options);
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.withLocationCatalog(lifecycle.locationCatalog ?? null),
+    options,
+  );
   const trustedProxies =
     process.env.TRUSTED_PROXY_IPS?.split(',')
       .map((value) => value.trim())

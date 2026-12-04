@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createDatabase } from '@tender/database';
 import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createApplication } from '../dist/application.js';
+import { locationCatalogFixture } from './location-catalog.fixture.mjs';
 
 test(
   'verified players own one partial profile and concurrent saves compare its version',
@@ -39,7 +40,11 @@ test(
     await admin.pool.query(`CREATE SCHEMA ${schema}`);
     await migrateTestSchema(database, schema);
     Object.assign(process.env, env);
-    const app = await createApplication({ logger: false }, { shutdownHooks: false });
+    const locationCatalog = locationCatalogFixture();
+    const app = await createApplication(
+      { logger: false },
+      { shutdownHooks: false, locationCatalog },
+    );
     t.after(() => app.close());
     await app.listen(0, '127.0.0.1');
     const base = `${await app.getUrl()}/api/v1`;
@@ -80,6 +85,16 @@ test(
         method: 'PATCH',
         headers: { ...headers(actor), Origin: requestOrigin, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+      });
+    const saveLocation = (player, body, requestOrigin = origin) =>
+      fetch(base + '/profile/location', {
+        method: 'PATCH',
+        headers: { ...headers(player), Origin: requestOrigin, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const options = (player, cityId) =>
+      fetch(base + '/profile/location/options' + (cityId ? '?cityId=' + cityId : ''), {
+        headers: headers(player),
       });
     const first = await actor();
     const second = await actor();
@@ -131,6 +146,147 @@ test(
     assert.equal((await save(first, { version: 1, displayName: 'Name' })).status, 409);
     assert.equal((await save(second, { version: 0, displayName: 'Sara' })).status, 200);
     assert.equal((await (await read(first)).json()).displayName, 'Sara');
+    await t.test(
+      'a verified player saves their catalog location independently of their name',
+      async () => {
+        const player = await actor();
+        const response = await saveLocation(player, {
+          version: 0,
+          cityId: 'city-a',
+          neighborhoodId: 'area-a',
+        });
+        assert.equal(response.status, 200);
+        const current = await (await read(player)).json();
+        assert.equal(current.version, 1);
+        assert.equal(current.displayName, null);
+        assert.equal(current.location.city.id, 'city-a');
+        assert.equal(current.location.neighborhood.id, 'area-a');
+        assert.deepEqual(current.missingFields, [
+          'displayName',
+          'playingLevel',
+          'playingGoals',
+          'weeklyAvailability',
+        ]);
+      },
+    );
+
+    await t.test('catalog rules and profile versions protect the saved selection', async () => {
+      const player = await actor();
+      const other = await actor();
+      assert.equal((await fetch(base + '/profile/location/options')).status, 401);
+      assert.equal((await options({ ...player, cookie: other.cookie })).status, 409);
+      const cities = await (await options(player)).json();
+      assert.deepEqual(
+        cities.options.map(({ id }) => id),
+        ['city-a', 'city-b', 'city-c'],
+      );
+      assert.deepEqual(
+        (await (await options(player, 'city-a')).json()).options.map(({ id }) => id),
+        ['area-a'],
+      );
+      assert.deepEqual(await (await options(player, 'city-b')).json(), { options: [] });
+
+      const cityA = { version: 0, cityId: 'city-a', neighborhoodId: 'area-a' };
+      assert.equal((await saveLocation(player, cityA, 'https://other.test')).status, 403);
+      for (const invalid of [
+        { ...cityA, cityId: 'unknown' },
+        { ...cityA, neighborhoodId: 'area-c' },
+        { ...cityA, neighborhoodId: null },
+        { ...cityA, userId: other.userId },
+      ]) {
+        assert.equal((await saveLocation(player, invalid)).status, 400);
+      }
+      assert.equal((await saveLocation(player, cityA)).status, 200);
+      assert.equal((await (await read(other)).json()).version, 0);
+      assert.equal((await save(player, { version: 1, displayName: 'Sara' })).status, 200);
+      const cityB = { version: 2, cityId: 'city-b', neighborhoodId: null };
+      assert.equal((await saveLocation(player, { ...cityB, version: 1 })).status, 409);
+      const missingConfirmation = await saveLocation(player, cityB);
+      assert.deepEqual(await missingConfirmation.json(), {
+        code: 'location-confirmation-required',
+      });
+      const before = await (await read(player)).json();
+      assert.equal(before.location.neighborhood.id, 'area-a');
+      const saved = await saveLocation(player, { ...cityB, confirmNeighborhoodRemoval: true });
+      assert.equal(saved.status, 200);
+      assert.equal((await saved.json()).location.neighborhood, null);
+      const after = await (await read(player)).json();
+      assert.equal(after.version, 3);
+      assert.equal(after.displayName, 'Sara');
+      assert.equal(after.location.city.id, 'city-b');
+    });
+
+    await t.test('catalog changes preserve the saved display and require repair', async () => {
+      const player = await actor();
+      const cityA = { version: 0, cityId: 'city-a', neighborhoodId: 'area-a' };
+      assert.equal((await saveLocation(player, cityA)).status, 200);
+      const area = locationCatalog.neighborhoods.get('city-a')[0];
+      const city = locationCatalog.cities[0];
+      const originalRead = locationCatalog.readCity;
+      try {
+        area.active = false;
+        const retiredArea = await (await read(player)).json();
+        assert.equal(retiredArea.location.status, 'neighborhood-required');
+        assert.equal(retiredArea.location.neighborhood.label, area.label);
+        assert.ok(retiredArea.missingFields.includes('neighborhood'));
+        const clearRetiredArea = await saveLocation(player, {
+          ...cityA,
+          version: 1,
+          neighborhoodId: null,
+        });
+        assert.equal(clearRetiredArea.status, 409);
+        assert.deepEqual(await clearRetiredArea.json(), { code: 'location-confirmation-required' });
+
+        assert.equal((await saveLocation(player, { ...cityA, version: 1 })).status, 400);
+
+        city.active = false;
+        const retiredCity = await (await read(player)).json();
+        assert.equal(retiredCity.location.status, 'city-unavailable');
+        assert.equal(retiredCity.location.city.label, city.label);
+        assert.ok(retiredCity.missingFields.includes('city'));
+
+        locationCatalog.readCity = (client) =>
+          client.query('SELECT * FROM missing_location_catalog');
+        const unavailable = await options(player, 'city-a');
+        assert.equal(unavailable.status, 503);
+        assert.equal(
+          (
+            await saveLocation(player, {
+              version: 1,
+              cityId: 'city-b',
+              neighborhoodId: null,
+              confirmNeighborhoodRemoval: true,
+            })
+          ).status,
+          503,
+        );
+        const name = await save(player, { version: 1, displayName: 'Sara' });
+        assert.equal(name.status, 200);
+        assert.equal((await name.json()).location.status, 'catalog-unavailable');
+      } finally {
+        area.active = true;
+        city.active = true;
+        locationCatalog.readCity = originalRead;
+      }
+      assert.equal((await (await read(player)).json()).displayName, 'Sara');
+
+      const cityOnly = await actor();
+      assert.equal(
+        (await saveLocation(cityOnly, { version: 0, cityId: 'city-b', neighborhoodId: null }))
+          .status,
+        200,
+      );
+      try {
+        locationCatalog.neighborhoods.set('city-b', [{ ...area, id: 'area-b' }]);
+        const addedCoverage = await (await read(cityOnly)).json();
+        assert.equal(addedCoverage.location.status, 'neighborhood-required');
+        assert.equal(addedCoverage.location.neighborhood, null);
+        assert.ok(addedCoverage.missingFields.includes('neighborhood'));
+      } finally {
+        locationCatalog.neighborhoods.delete('city-b');
+      }
+    });
+
     await database.pool.query('UPDATE auth_user SET email_verified=false WHERE id=$1', [
       first.userId,
     ]);

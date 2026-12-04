@@ -8,6 +8,7 @@ import {
   integer,
   primaryKey,
   uuid,
+  check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 const dates = () => ({
@@ -189,13 +190,28 @@ export const catalogCity = pgTable('catalog_city', {
   retiredAt: timestamp('retired_at', { withTimezone: true }),
 });
 
-export const playerProfile = pgTable('player_profile', {
-  userId: text('user_id')
-    .primaryKey()
-    .references(() => user.id, { onDelete: 'cascade' }),
-  displayName: text('display_name').notNull(),
-  photoId: uuid('photo_id')
-    .unique()
-    .references(() => profilePhotoAsset.id),
-  version: integer('version').notNull().default(1),
-});
+export const playerProfile = pgTable(
+  'player_profile',
+  {
+    userId: text('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    displayName: text('display_name'),
+    cityId: text('city_id'),
+    cityLabel: text('city_label'),
+    neighborhoodId: text('neighborhood_id'),
+    neighborhoodLabel: text('neighborhood_label'),
+    photoId: uuid('photo_id')
+      .unique()
+      .references(() => profilePhotoAsset.id),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    check(
+      'player_profile_location_labels',
+      sql`(${t.cityId} IS NULL) = (${t.cityLabel} IS NULL) AND
+          (${t.neighborhoodId} IS NULL) = (${t.neighborhoodLabel} IS NULL) AND
+          (${t.neighborhoodId} IS NULL OR ${t.cityId} IS NOT NULL)`,
+    ),
+  ],
+);

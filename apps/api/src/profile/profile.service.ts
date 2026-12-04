@@ -1,41 +1,57 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { profileUpdateSchema, type PlayerProfile } from '@tender/contracts';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  profileLocationUpdateSchema,
+  profileUpdateSchema,
+  type PlayerProfile,
+  type ProfileLocationUpdate,
+  type SavedProfileLocation,
+} from '@tender/contracts';
 import type { PoolClient } from '@tender/database';
 import { SessionService } from '../auth/session.service.js';
 import { profileCompleteness } from './profile-completeness.js';
+import {
+  PROFILE_LOCATION_CATALOG,
+  ProfileLocationError,
+  type ProfileLocationCatalog,
+} from './profile-location-catalog.js';
 
-type ProfileRow = { display_name: string; version: number };
+type ProfileRow = {
+  display_name: string | null;
+  version: number;
+  city_id: string | null;
+  city_label: string | null;
+  neighborhood_id: string | null;
+  neighborhood_label: string | null;
+};
+const profileColumns =
+  'display_name, version, city_id, city_label, neighborhood_id, neighborhood_label';
+
 export class ProfileSessionChanged extends Error {}
-
-function describeProfile(row?: ProfileRow): PlayerProfile {
-  const displayName = row?.display_name ?? null;
-  return {
-    displayName,
-    version: row?.version ?? 0,
-    ...profileCompleteness({
-      displayName,
-      location: null,
-      hasPlayingLevel: false,
-      hasPlayingGoals: false,
-      hasWeeklyAvailability: false,
-    }),
-  };
-}
 
 async function readProfile(client: PoolClient, userId: string) {
   const { rows } = await client.query<ProfileRow>(
-    'SELECT display_name, version FROM player_profile WHERE user_id = $1',
+    `SELECT ${profileColumns} FROM player_profile WHERE user_id = $1`,
     [userId],
   );
-  return describeProfile(rows[0]);
+  return rows[0];
 }
 
 @Injectable()
 export class ProfileService {
-  constructor(@Inject(SessionService) private readonly sessions: SessionService) {}
+  private readonly logger = new Logger(ProfileService.name);
+
+  constructor(
+    @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(PROFILE_LOCATION_CATALOG)
+    private readonly locationCatalog: ProfileLocationCatalog | null,
+  ) {}
 
   async read(headers: Headers, expectedSessionId?: string) {
-    const { data } = await this.withProfileSession(headers, expectedSessionId, readProfile);
+    const { data } = await this.withProfileSession(
+      headers,
+      expectedSessionId,
+      async (client, userId) => this.describeProfile(client, await readProfile(client, userId)),
+    );
     return data;
   }
 
@@ -51,19 +67,178 @@ export class ProfileService {
           version === 0
             ? await client.query<ProfileRow>(
                 `INSERT INTO player_profile (user_id, display_name) VALUES ($1, $2)
-           ON CONFLICT (user_id) DO NOTHING RETURNING display_name, version`,
+                 ON CONFLICT (user_id) DO NOTHING RETURNING ${profileColumns}`,
                 [userId, displayName],
               )
             : await client.query<ProfileRow>(
                 `UPDATE player_profile SET display_name = $2, version = version + 1
-           WHERE user_id = $1 AND version = $3 RETURNING display_name, version`,
+                 WHERE user_id = $1 AND version = $3 RETURNING ${profileColumns}`,
                 [userId, displayName, version],
               );
-        if (saved) return { status: 'saved' as const, profile: describeProfile(saved) };
-        return { status: 'profile-conflict' as const, profile: await readProfile(client, userId) };
+        if (saved)
+          return { status: 'saved' as const, profile: await this.describeProfile(client, saved) };
+        return this.versionConflict(client, await readProfile(client, userId));
       },
     );
     return data;
+  }
+
+  async locationChoices(
+    headers: Headers,
+    expectedSessionId: string | undefined,
+    cityId: string | undefined,
+  ) {
+    const { data } = await this.withProfileSession(headers, expectedSessionId, async (client) => {
+      const catalog = this.requireCatalog();
+      if (cityId === undefined) {
+        const cities = await catalog.listCities(client);
+        return {
+          options: cities.filter(({ active }) => active).map(({ id, label }) => ({ id, label })),
+        };
+      }
+      const city = await catalog.readCity(client, cityId);
+      if (!city?.active) throw new ProfileLocationError('invalid-location');
+      return {
+        options: city.neighborhoods
+          .filter(({ active }) => active)
+          .map(({ id, label }) => ({ id, label })),
+      };
+    });
+    return data;
+  }
+
+  async updateLocation(headers: Headers, expectedSessionId: string | undefined, input: unknown) {
+    const { data } = await this.withProfileSession(headers, expectedSessionId, (client, userId) =>
+      this.saveLocationInTransaction(client, userId, profileLocationUpdateSchema.parse(input)),
+    );
+    return data;
+  }
+
+  // The caller owns the verified profile transaction and can reconcile dependent fields before commit.
+  async saveLocationInTransaction(
+    client: PoolClient,
+    userId: string,
+    update: ProfileLocationUpdate,
+  ) {
+    const current = await readProfile(client, userId);
+    if ((current?.version ?? 0) !== update.version) return this.versionConflict(client, current);
+    if (
+      current?.neighborhood_id &&
+      (current.city_id !== update.cityId || update.neighborhoodId === null) &&
+      !update.confirmNeighborhoodRemoval
+    ) {
+      throw new ProfileLocationError('location-confirmation-required');
+    }
+    const city = await this.requireCatalog().readCity(client, update.cityId);
+    if (!city?.active) throw new ProfileLocationError('invalid-location');
+    const activeNeighborhoods = city.neighborhoods.filter(({ active }) => active);
+    const neighborhood = activeNeighborhoods.find(({ id }) => id === update.neighborhoodId);
+    if (!neighborhood && (activeNeighborhoods.length || update.neighborhoodId !== null)) {
+      throw new ProfileLocationError('invalid-location');
+    }
+
+    const fields = [
+      userId,
+      city.id,
+      city.label,
+      neighborhood?.id ?? null,
+      neighborhood?.label ?? null,
+    ];
+    const {
+      rows: [saved],
+    } = current
+      ? await client.query<ProfileRow>(
+          `UPDATE player_profile SET city_id = $2, city_label = $3, neighborhood_id = $4,
+         neighborhood_label = $5, version = version + 1
+         WHERE user_id = $1 AND version = $6 RETURNING ${profileColumns}`,
+          [...fields, update.version],
+        )
+      : await client.query<ProfileRow>(
+          `INSERT INTO player_profile (user_id, city_id, city_label, neighborhood_id, neighborhood_label)
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id) DO NOTHING
+         RETURNING ${profileColumns}`,
+          fields,
+        );
+    if (!saved) return this.versionConflict(client, await readProfile(client, userId));
+    const location: SavedProfileLocation = {
+      city: { id: city.id, label: city.label },
+      neighborhood: neighborhood ? { id: neighborhood.id, label: neighborhood.label } : null,
+      status: 'current',
+    };
+    return { status: 'saved' as const, profile: this.profileResult(saved, location) };
+  }
+
+  private requireCatalog() {
+    if (!this.locationCatalog) throw new ProfileLocationError('unavailable');
+    return this.locationCatalog;
+  }
+
+  private async versionConflict(client: PoolClient, row: ProfileRow | undefined) {
+    return {
+      status: 'profile-conflict' as const,
+      profile: await this.describeProfile(client, row),
+    };
+  }
+
+  private async describeProfile(client: PoolClient, row: ProfileRow | undefined) {
+    if (!row?.city_id || row.city_label === null) return this.profileResult(row);
+    const saved: SavedProfileLocation = {
+      city: { id: row.city_id, label: row.city_label },
+      neighborhood:
+        row.neighborhood_id && row.neighborhood_label !== null
+          ? { id: row.neighborhood_id, label: row.neighborhood_label }
+          : null,
+      status: 'catalog-unavailable',
+    };
+    if (!this.locationCatalog) return this.profileResult(row, saved);
+    // A catalog read can fail inside PostgreSQL without invalidating the profile write.
+    await client.query('SAVEPOINT profile_location_status');
+    try {
+      const city = await this.locationCatalog.readCity(client, saved.city.id);
+      if (!city?.active) return this.profileResult(row, { ...saved, status: 'city-unavailable' });
+      const neighborhood = city.neighborhoods.find(
+        ({ id, active }) => active && id === saved.neighborhood?.id,
+      );
+      const needsRepair = saved.neighborhood
+        ? !neighborhood
+        : city.neighborhoods.some(({ active }) => active);
+      return this.profileResult(row, {
+        city: { id: city.id, label: city.label },
+        neighborhood: neighborhood
+          ? { id: neighborhood.id, label: neighborhood.label }
+          : saved.neighborhood,
+        status: needsRepair ? 'neighborhood-required' : 'current',
+      });
+    } catch {
+      await client.query('ROLLBACK TO SAVEPOINT profile_location_status');
+      this.logger.warn({ event: 'profile.location_status_unavailable' });
+      return this.profileResult(row, saved);
+    } finally {
+      await client.query('RELEASE SAVEPOINT profile_location_status');
+    }
+  }
+
+  private profileResult(row?: ProfileRow, location?: SavedProfileLocation): PlayerProfile {
+    const displayName = row?.display_name ?? null;
+    return {
+      displayName,
+      version: row?.version ?? 0,
+      ...(location ? { location } : {}),
+      ...profileCompleteness({
+        displayName,
+        location:
+          location?.status === 'current' || location?.status === 'neighborhood-required'
+            ? {
+                needsNeighborhood:
+                  location.status === 'neighborhood-required' || !!location.neighborhood,
+                hasNeighborhood: location.status === 'current' && !!location.neighborhood,
+              }
+            : null,
+        hasPlayingLevel: false,
+        hasPlayingGoals: false,
+        hasWeeklyAvailability: false,
+      }),
+    };
   }
 
   withProfileSession<T>(
