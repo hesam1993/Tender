@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { createProfilePhotoStorage } from '@tender/photo-storage';
+import { sweepProfilePhotos } from './profile-photo-cleanup.js';
 import { PgBoss } from 'pg-boss';
 import { createDatabase } from '@tender/database';
 import { createAuthMailDelivery } from './auth-mail-transport.js';
@@ -7,6 +9,7 @@ import { registerSessionCleanup } from './session-cleanup.js';
 async function main() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is required; see apps/worker/.env.example');
+  const photoStorage = createProfilePhotoStorage(process.env);
   const delivery = createAuthMailDelivery(process.env);
   const boss = new PgBoss({ connectionString });
   boss.on('error', () =>
@@ -33,11 +36,29 @@ async function main() {
         working = undefined;
       });
   }, 5000);
+  let sweepingPhotos: Promise<unknown> | undefined;
+  const photoTimer =
+    photoStorage &&
+    setInterval(() => {
+      if (sweepingPhotos) return;
+      sweepingPhotos = sweepProfilePhotos(database, photoStorage)
+        .then(({ retried }) => {
+          if (retried)
+            console.warn(JSON.stringify({ event: 'profile_photo.cleanup_retry', count: retried }));
+        })
+        .catch(() => console.error(JSON.stringify({ event: 'profile_photo.cleanup_failed' })))
+        .finally(() => {
+          sweepingPhotos = undefined;
+        });
+    }, 30000);
   let stopping = false;
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
     clearInterval(timer);
+    clearInterval(photoTimer);
+    await sweepingPhotos;
+    photoStorage?.close();
     await working;
     delivery.transport.close();
     await boss.stop();

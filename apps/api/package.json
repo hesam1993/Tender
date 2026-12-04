@@ -32,7 +32,8 @@
     "@aws-sdk/s3-request-presigner": "3.1166.0",
     "sharp": "0.35.5",
     "@tender/database": "workspace:*",
-    "@tender/contracts": "workspace:*"
+    "@tender/contracts": "workspace:*",
+    "@tender/photo-storage": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/cli": "12.0.15",

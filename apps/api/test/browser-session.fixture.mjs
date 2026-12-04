@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createProfilePhotoStorage } from '@tender/photo-storage';
 import { createDatabase } from '@tender/database';
 import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createApplication } from '../dist/application.js';
@@ -29,7 +30,14 @@ Object.assign(process.env, {
   PUBLIC_APP_ORIGIN: origin,
   NODE_ENV: 'test',
   TRUSTED_PROXY_IPS: '',
+  S3_BUCKET: process.env.TEST_S3_ENDPOINT ? 'tender-profile-photos' : '',
+  S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? '',
+  S3_REGION: 'us-east-1',
+  S3_ACCESS_KEY_ID: 'tenderdev',
+  S3_SECRET_ACCESS_KEY: 'tender-photo-test-key',
 });
+const photoStorage = createProfilePhotoStorage(process.env);
+let photoSchemaReady = false;
 let app;
 let manifestWritten = false;
 let closing = false;
@@ -37,6 +45,14 @@ async function close() {
   if (closing) return;
   closing = true;
   if (app) await app.close();
+  if (photoStorage && photoSchemaReady) {
+    try {
+      const { rows } = await database.pool.query('SELECT id FROM profile_photo_asset');
+      await Promise.all(rows.map(({ id }) => photoStorage.remove(id)));
+    } finally {
+      photoStorage.close();
+    }
+  }
   await database.close();
   if (manifestWritten) await unlink(manifest);
   await admin.pool.query(`DROP SCHEMA ${schema} CASCADE`);
@@ -44,6 +60,7 @@ async function close() {
 }
 try {
   await migrateTestSchema(database, schema);
+  photoSchemaReady = true;
   const registration = new RegistrationService(database, secret, origin);
   for (const email of ['browser-session@example.test', 'browser-other@example.test']) {
     await registration.submit({ email, password: 'Abcdef1!' }, 'fixture');

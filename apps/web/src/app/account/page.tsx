@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { CurrentAccount, SignOutContext } from '@tender/contracts';
@@ -17,12 +17,27 @@ import {
   SignOutBlocked,
   signOutStateEvent,
 } from '@/lib/sign-out-coordinator';
+import { ProfilePhotoEditor } from '@/components/profile/profile-photo-editor';
 import { PlayerIdentityEditor } from '@/components/profile/player-identity-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 
 export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
   const [profileSessionId, setProfileSessionId] = useState<string | null>(null);
+  const [nameProfile, setNameProfile] = useState<{ sessionId: string; version: number } | null>(
+    null,
+  );
+  const [photoVersion, setPhotoVersion] = useState<{
+    sessionId: string;
+    from: number;
+    to: number;
+  } | null>(null);
+  const [avatar, setAvatar] = useState<{ sessionId: string; url: string } | null>(null);
+  const reportAvatar = useCallback((sessionId: string, url: string | null) => {
+    setAvatar((previous) =>
+      url ? { sessionId, url } : previous?.sessionId === sessionId ? null : previous,
+    );
+  }, []);
   const [context, setContext] = useState<SignOutContext | null>(null);
   const [status, setStatus] = useState<
     'loading' | 'ready' | 'unauthorized' | 'reauthenticate' | 'unavailable' | 'locked'
@@ -68,6 +83,10 @@ export default function AccountPage() {
         } else setStatus('unavailable');
       }
     }
+  }
+  function editorSessionChanged() {
+    setProfileSessionId(null);
+    void load();
   }
   async function logout() {
     if (!context) return;
@@ -162,15 +181,26 @@ export default function AccountPage() {
         </Alert>
       ) : null}
       {profileSessionId ? (
-        <PlayerIdentityEditor
-          key={profileSessionId}
-          sessionId={profileSessionId}
-          visible={account !== null}
-          onSessionChanged={() => {
-            setProfileSessionId(null);
-            void load();
-          }}
-        />
+        <div className="flex flex-col gap-6" key={profileSessionId}>
+          <PlayerIdentityEditor
+            sessionId={profileSessionId}
+            visible={account !== null}
+            avatarUrl={avatar?.sessionId === profileSessionId ? avatar.url : null}
+            photoVersion={photoVersion?.sessionId === profileSessionId ? photoVersion : null}
+            onProfileVersion={(version) => setNameProfile({ sessionId: profileSessionId, version })}
+            onSessionChanged={editorSessionChanged}
+          />
+          <ProfilePhotoEditor
+            sessionId={profileSessionId}
+            visible={account !== null}
+            nameVersion={nameProfile?.sessionId === profileSessionId ? nameProfile.version : null}
+            onAvatar={reportAvatar}
+            onSavedVersion={(from, to) =>
+              setPhotoVersion({ sessionId: profileSessionId, from, to })
+            }
+            onSessionChanged={editorSessionChanged}
+          />
+        </div>
       ) : null}
       <Button
         onClick={() => void load(true)}

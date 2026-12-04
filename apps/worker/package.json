@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tender/database": "workspace:*",
+    "@tender/photo-storage": "workspace:*",
     "dotenv": "18.0.10",
     "nodemailer": "10.5.0",
     "pg-boss": "12.40.0",
