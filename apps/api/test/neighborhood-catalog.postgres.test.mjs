@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { createDatabase } from '@tender/database';
 import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createApplication } from '../dist/application.js';
@@ -57,6 +58,74 @@ test(
     const tehran = 'ir-tehran';
     const karaj = 'ir-karaj';
     const mashhad = 'ir-mashhad';
+
+    await t.test(
+      'the release contains all five reviewed inventories with stable published provenance',
+      async () => {
+        const release = JSON.parse(
+          await readFile(
+            new URL('../../web/public/catalog/iran-neighborhoods.json', import.meta.url),
+            'utf8',
+          ),
+        );
+        assert.equal(release.license, 'ODbL-1.0');
+        assert.equal(release.attribution, '© OpenStreetMap contributors');
+        assert.match(release.sourceSha256, /^[0-9a-f]{64}$/);
+        assert.deepEqual(
+          release.cities.map(({ id, neighborhoods }) => [id, neighborhoods.length]),
+          [
+            [tehran, 508],
+            [mashhad, 215],
+            ['ir-isfahan', 252],
+            [karaj, 123],
+            ['ir-shiraz', 279],
+          ],
+        );
+        const expected = release.cities.flatMap(({ id: cityId, neighborhoods }) =>
+          neighborhoods.map(({ id, label, source }) => ({ id, cityId, label, source })),
+        );
+        assert.equal(new Set(expected.map(({ id }) => id)).size, 1377);
+        assert.ok(
+          expected.every(
+            ({ id, cityId, source }) =>
+              id.startsWith(cityId + '-') && /^(node|way|relation)\/\d+$/.test(source),
+          ),
+        );
+        const { rows } = await database.pool.query(
+          'SELECT id, city_id AS "cityId", label FROM catalog_neighborhood ORDER BY id COLLATE "C"',
+        );
+        assert.deepEqual(
+          rows,
+          expected
+            .map(({ id, cityId, label }) => ({ id, cityId, label }))
+            .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+        );
+        const knownLocations = [
+          [tehran, 'تجریش', 'ir-tehran-r8321845'],
+          [mashhad, 'قاسم آباد', 'ir-mashhad-n3575234091'],
+          ['ir-isfahan', 'مرداویج', 'ir-isfahan-r20190192'],
+          [karaj, 'گوهردشت', 'ir-karaj-r8688668'],
+          ['ir-shiraz', 'معالی آباد', 'ir-shiraz-r10054981'],
+        ];
+        for (const [cityId, label, neighborhoodId] of knownLocations) {
+          const response = await areas(cityId, { q: label, limit: '10' });
+          assert.equal(response.status, 200);
+          const found = await response.json();
+          assert.equal(found.coverage, 'neighborhoods');
+          assert.ok(found.options.some(({ id }) => id === neighborhoodId));
+          assert.equal((await validate(cityId, neighborhoodId)).status, 200);
+        }
+        // Two distinct places with a common Persian name retain separate selectable IDs.
+        const duplicateName = await (await areas('ir-shiraz', { q: 'قصرالدشت' })).json();
+        assert.equal(duplicateName.options.length, 2);
+        assert.equal(new Set(duplicateName.options.map(({ label }) => label)).size, 2);
+        assert.equal((await validate(mashhad, 'ir-tehran-r8321845')).status, 400);
+      },
+    );
+
+    // Model pending, empty and retired inventories inside this isolated test schema.
+    await database.pool.query('DELETE FROM catalog_neighborhood');
+    await database.pool.query('UPDATE catalog_city SET neighborhoods_reviewed = false');
 
     assert.deepEqual(await (await areas(tehran)).json(), {
       cityId: tehran,

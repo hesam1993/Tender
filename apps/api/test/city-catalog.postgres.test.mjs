@@ -76,7 +76,7 @@ test(
       id: 'ir-karaj',
       label: 'کرج',
       status: 'active',
-      neighborhoodCoverage: 'pending-review',
+      neighborhoodCoverage: 'reviewed',
     });
     assert.equal((await fetch(endpoint + '/ir-unknown')).status, 404);
 
@@ -90,7 +90,7 @@ test(
       id: 'ir-karaj',
       label: 'کرج',
       status: 'retired',
-      neighborhoodCoverage: 'pending-review',
+      neighborhoodCoverage: 'reviewed',
     });
 
     await database.pool.query('ALTER TABLE catalog_city RENAME TO unavailable_catalog_city');
