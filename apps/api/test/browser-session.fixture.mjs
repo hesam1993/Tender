@@ -6,6 +6,7 @@ import { createProfilePhotoStorage } from '@tender/photo-storage';
 import { createDatabase } from '@tender/database';
 import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
 import { createApplication } from '../dist/application.js';
+import { locationCatalogFixture } from './location-catalog.fixture.mjs';
 import { RegistrationService } from '../dist/auth/registration.service.js';
 import { EmailVerificationService } from '../dist/auth/email-verification.service.js';
 if (!process.env.TEST_DATABASE_URL) throw new Error('A separate test database is required');
@@ -73,7 +74,10 @@ try {
   await writeFile(manifest, JSON.stringify({ schema }), { mode: 0o600, flag: 'wx' });
   manifestWritten = true;
   // This isolated fixture owns signal cleanup, including dropping its schema before exit.
-  app = await createApplication({ logger: false }, { shutdownHooks: false });
+  app = await createApplication(
+    { logger: false },
+    { shutdownHooks: false, locationCatalog: locationCatalogFixture() },
+  );
   await app.listen(3001, '127.0.0.1');
   process.on('SIGTERM', () => {
     void close().then(() => process.exit(0));

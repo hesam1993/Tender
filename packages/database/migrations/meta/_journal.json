@@ -64,6 +64,13 @@
       "when": 1796389585242,
       "tag": "0008_catalog_city",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796401738832,
+      "tag": "0009_profile_location",
+      "breakpoints": true
     }
   ]
 }

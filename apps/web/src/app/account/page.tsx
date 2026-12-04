@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { CurrentAccount, SignOutContext } from '@tender/contracts';
+import type { CurrentAccount, PlayerProfile, SignOutContext } from '@tender/contracts';
 import { messages } from '@/locales/fa-IR';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -19,15 +19,17 @@ import {
 } from '@/lib/sign-out-coordinator';
 import { ProfilePhotoEditor } from '@/components/profile/profile-photo-editor';
 import { PlayerIdentityEditor } from '@/components/profile/player-identity-editor';
+import { ProfileLocationEditor } from '@/components/profile/profile-location-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 
 export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
   const [profileSessionId, setProfileSessionId] = useState<string | null>(null);
-  const [nameProfile, setNameProfile] = useState<{ sessionId: string; version: number } | null>(
-    null,
-  );
-  const [photoVersion, setPhotoVersion] = useState<{
+  const [profileState, setProfileState] = useState<{
+    sessionId: string;
+    profile: PlayerProfile;
+  } | null>(null);
+  const [relatedVersion, setRelatedVersion] = useState<{
     sessionId: string;
     from: number;
     to: number;
@@ -143,6 +145,16 @@ export default function AccountPage() {
       window.removeEventListener('pageshow', visible);
     };
   }, []);
+  const profile = profileState?.sessionId === profileSessionId ? profileState?.profile : undefined;
+
+  function reportProfile(sessionId: string, next: PlayerProfile) {
+    setProfileState((previous) =>
+      previous?.sessionId === sessionId && previous.profile.version > next.version
+        ? previous
+        : { sessionId, profile: next },
+    );
+  }
+
   return (
     <main
       className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12"
@@ -186,20 +198,33 @@ export default function AccountPage() {
             sessionId={profileSessionId}
             visible={account !== null}
             avatarUrl={avatar?.sessionId === profileSessionId ? avatar.url : null}
-            photoVersion={photoVersion?.sessionId === profileSessionId ? photoVersion : null}
-            onProfileVersion={(version) => setNameProfile({ sessionId: profileSessionId, version })}
+            relatedVersion={relatedVersion?.sessionId === profileSessionId ? relatedVersion : null}
+            onProfileChange={(next) => reportProfile(profileSessionId, next)}
             onSessionChanged={editorSessionChanged}
           />
           <ProfilePhotoEditor
             sessionId={profileSessionId}
             visible={account !== null}
-            nameVersion={nameProfile?.sessionId === profileSessionId ? nameProfile.version : null}
+            nameVersion={profile ? (profile.displayName ? profile.version : 0) : null}
             onAvatar={reportAvatar}
             onSavedVersion={(from, to) =>
-              setPhotoVersion({ sessionId: profileSessionId, from, to })
+              setRelatedVersion({ sessionId: profileSessionId, from, to })
             }
             onSessionChanged={editorSessionChanged}
           />
+          {profile ? (
+            <div hidden={!account}>
+              <ProfileLocationEditor
+                sessionId={profileSessionId}
+                profile={profile}
+                onSessionChanged={editorSessionChanged}
+                onSaved={(next, from) => {
+                  reportProfile(profileSessionId, next);
+                  setRelatedVersion({ sessionId: profileSessionId, from, to: next.version });
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
       <Button

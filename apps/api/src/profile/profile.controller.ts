@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Inject, Logger, Patch, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Logger, Patch, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { profileMessages, profileSessionHeader } from '@tender/contracts';
+import { locationIdSchema, profileMessages, profileSessionHeader } from '@tender/contracts';
 import { SessionUnauthorized } from '../auth/session.service.js';
 import { messages } from '../locales/fa-IR.js';
+import { ProfileLocationError } from './profile-location-catalog.js';
 import { ProfileService, ProfileSessionChanged } from './profile.service.js';
 
 @Controller('profile')
@@ -33,6 +34,33 @@ export class ProfileController {
     });
   }
 
+  @Get('location/options')
+  locationOptions(@Req() req: Request, @Res() res: Response, @Query('cityId') cityId: unknown) {
+    return this.respond(res, async () =>
+      res.json(
+        await this.profile.locationChoices(
+          this.cookies(req),
+          req.get(profileSessionHeader),
+          locationIdSchema.optional().parse(cityId),
+        ),
+      ),
+    );
+  }
+
+  @Patch('location')
+  updateLocation(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respond(res, async () => {
+      if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('application/json'))
+        return res.status(403).json({ message: messages.forbidden });
+      const result = await this.profile.updateLocation(
+        this.cookies(req),
+        req.get(profileSessionHeader),
+        body,
+      );
+      return result.status === 'saved' ? res.json(result.profile) : res.status(409).json(result);
+    });
+  }
+
   private cookies(req: Request) {
     return new Headers({ cookie: req.headers.cookie ?? '' });
   }
@@ -47,6 +75,14 @@ export class ProfileController {
         return res.status(401).json({ message: messages.sessionRequired });
       if (error instanceof ProfileSessionChanged)
         return res.status(409).json({ status: 'session-changed' });
+      if (error instanceof ProfileLocationError) {
+        const status = {
+          'invalid-location': 400,
+          'location-confirmation-required': 409,
+          unavailable: 503,
+        }[error.code];
+        return res.status(status).json({ code: error.code });
+      }
       if (error instanceof ZodError) {
         const nameError = error.issues.some((issue) => issue.path[0] === 'displayName');
         return res

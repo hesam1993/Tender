@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { savedProfileLocationSchema } from './profile-location.js';
 import { profileMessages } from './locales/fa-IR.js';
 
 export const profileSessionHeader = 'X-Tender-Session-Id';
@@ -51,6 +52,7 @@ export type ProfileField = z.infer<typeof profileFieldSchema>;
 export const playerProfileSchema = z.object({
   version: z.int().nonnegative(),
   displayName: z.string().nullable(),
+  location: savedProfileLocationSchema.optional(),
   complete: z.boolean(),
   missingFields: z.array(z.string()),
 });
