@@ -30,7 +30,7 @@
     "nodemailer": "10.5.0",
     "@aws-sdk/client-s3": "3.1166.0",
     "@aws-sdk/s3-request-presigner": "3.1166.0",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "@tender/database": "workspace:*",
     "@tender/contracts": "workspace:*",
     "@tender/photo-storage": "workspace:*"
