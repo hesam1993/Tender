@@ -41,3 +41,29 @@ export type CityCatalogQuery = z.infer<typeof cityCatalogQuerySchema>;
 export type CatalogCityChoice = z.infer<typeof catalogCityChoiceSchema>;
 export type CatalogCityPage = z.infer<typeof catalogCityPageSchema>;
 export type CatalogCity = z.infer<typeof catalogCitySchema>;
+
+export const neighborhoodCatalogQuerySchema = cityCatalogQuerySchema;
+
+export const neighborhoodCoverageSchema = z.enum(['pending-review', 'city-only', 'neighborhoods']);
+export type NeighborhoodCoverage = z.infer<typeof neighborhoodCoverageSchema>;
+
+export const catalogNeighborhoodPageSchema = catalogCityPageSchema.extend({
+  cityId: catalogCityIdSchema,
+  coverage: neighborhoodCoverageSchema,
+});
+export const catalogNeighborhoodSchema = catalogCityChoiceSchema.extend({
+  cityId: catalogCityIdSchema,
+  status: z.enum(['active', 'retired']),
+});
+export const catalogLocationQuerySchema = z.strictObject({
+  neighborhoodId: catalogCityIdSchema.optional(),
+});
+export const catalogLocationSchema = z.object({
+  city: catalogCityChoiceSchema,
+  neighborhood: catalogCityChoiceSchema.nullable(),
+});
+
+export type NeighborhoodCatalogQuery = z.infer<typeof neighborhoodCatalogQuerySchema>;
+export type CatalogNeighborhoodPage = z.infer<typeof catalogNeighborhoodPageSchema>;
+export type CatalogNeighborhood = z.infer<typeof catalogNeighborhoodSchema>;
+export type CatalogLocation = z.infer<typeof catalogLocationSchema>;

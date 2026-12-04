@@ -71,6 +71,13 @@
       "when": 1796401738832,
       "tag": "0009_profile_location",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796404182152,
+      "tag": "0010_catalog_neighborhood",
+      "breakpoints": true
     }
   ]
 }
