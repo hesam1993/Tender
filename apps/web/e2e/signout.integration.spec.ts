@@ -225,6 +225,7 @@ test('IndexedDB failure preserves the fallback intent and fails closed across re
   page,
 }) => {
   await login(page);
+  await expect(page.getByRole('textbox', { name: 'نام نمایشی', exact: true })).toBeVisible();
   const deny = () => {
     if (localStorage.getItem('test.deny-auth-idb') === 'yes') {
       const original = IDBDatabase.prototype.transaction;
@@ -256,6 +257,7 @@ test('denied localStorage cannot discard the primary intent or restore private a
   page,
 }) => {
   await login(page);
+  await expect(page.getByRole('textbox', { name: 'نام نمایشی', exact: true })).toBeVisible();
   const deny = () => {
     const originalGet = Storage.prototype.getItem,
       originalSet = Storage.prototype.setItem,

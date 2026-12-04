@@ -6,6 +6,10 @@ import { createDatabase } from '../../../packages/database/dist/index.js';
 const origin = 'http://127.0.0.1:3000';
 const api = '/api/v1/profile/photo';
 
+test.use({
+  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+});
+
 test('players preview both crops, retry failed replacements, and remove their profile photo', async ({
   page,
 }) => {
@@ -42,10 +46,65 @@ test('players preview both crops, retry failed replacements, and remove their pr
   await page.getByRole('button', { name: 'ورود', exact: true }).click();
   await expect(page).toHaveURL('/account');
   const editor = page.getByRole('region', { name: 'عکس پروفایل' });
+  let nameSaveStarted = false;
+  const prematurePhotoRequests: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/profile' && request.method() === 'PATCH') nameSaveStarted = true;
+    if (path === api && !nameSaveStarted) prematurePhotoRequests.push(request.method());
+  });
   await expect(editor.getByText('ابتدا نام نمایشی خود را ذخیره کنید.')).toBeVisible();
   await page.getByRole('textbox', { name: 'نام نمایشی', exact: true }).fill('Sara');
   await page.getByRole('button', { name: 'ذخیرهٔ نام', exact: true }).click();
+  await expect(editor.getByLabel('انتخاب عکس')).toBeEnabled();
+  expect(prematurePhotoRequests).toEqual([]);
   const file = editor.getByLabel('انتخاب عکس');
+  if (test.info().project.name === 'desktop') {
+    const openCamera = editor.getByRole('button', { name: 'باز کردن دوربین' });
+    await expect(openCamera).toBeVisible();
+    await openCamera.click();
+    const camera = editor.getByLabel('پیش‌نمایش دوربین');
+    await expect(camera).toBeVisible();
+    const shutter = editor.getByRole('button', { name: 'گرفتن عکس', exact: true });
+    await expect(shutter).toBeEnabled();
+    await camera.evaluate((video: HTMLVideoElement) => {
+      Object.assign(window, { testCamera: video.srcObject });
+    });
+    await shutter.click();
+    await expect(editor.getByRole('img', { name: 'پیش‌نمایش نمایه' })).toBeVisible();
+    await expect(editor.getByRole('img', { name: 'پیش‌نمایش کارت کشف' })).toBeVisible();
+    await expect(camera).toHaveCount(0);
+    expect(
+      await page.evaluate(() =>
+        (Reflect.get(window, 'testCamera') as MediaStream)
+          .getTracks()
+          .map((track) => track.readyState),
+      ),
+    ).toEqual(['ended']);
+    await editor.getByRole('button', { name: 'انصراف', exact: true }).click();
+    await openCamera.click();
+    await expect(shutter).toBeEnabled();
+    await camera.evaluate((element) => {
+      Reflect.set(window, 'testCamera', (element as HTMLVideoElement).srcObject);
+    });
+    await editor.getByRole('button', { name: 'بستن دوربین' }).click();
+    await expect(openCamera).toBeFocused();
+    expect(
+      await page.evaluate(() =>
+        (Reflect.get(window, 'testCamera') as MediaStream)
+          .getTracks()
+          .map((track) => track.readyState),
+      ),
+    ).toEqual(['ended']);
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        throw new DOMException('Denied in test', 'NotAllowedError');
+      };
+    });
+    await openCamera.click();
+    await expect(editor.getByRole('alert')).toContainText('دوربین در دسترس نیست');
+    await expect(file).toBeEnabled();
+  }
   const pick = async (color: string, restoreFocus = false) => {
     const base64 = await page.evaluate((fill) => {
       const canvas = document.createElement('canvas');
@@ -89,6 +148,15 @@ test('players preview both crops, retry failed replacements, and remove their pr
   };
   const save = editor.getByRole('button', { name: 'ذخیرهٔ عکس', exact: true });
   const persisted = page.getByRole('img', { name: 'عکس ذخیره‌شدهٔ پروفایل' });
+  await expect(editor.getByText('JPEG، PNG یا WebP ثابت، تا ۴ مگابایت.')).toBeVisible();
+  await file.setInputFiles({
+    name: 'unsupported.gif',
+    mimeType: 'image/gif',
+    buffer: Buffer.from('GIF'),
+  });
+  await expect(
+    editor.getByText('یک تصویر ثابت JPEG، PNG یا WebP انتخاب کنید.', { exact: true }),
+  ).toBeVisible();
   await file.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('fake') });
   await expect(editor.getByText('این فایل تصویر معتبر نیست.')).toBeVisible();
   await pick('red', true);
