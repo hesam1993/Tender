@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
+import { messages } from '../src/locales/fa-IR';
 
 const origin = 'http://127.0.0.1:3000';
 const api = '/api/v1/profile/photo';
@@ -41,11 +42,11 @@ test('players preview both crops, retry failed replacements, and remove their pr
     await db.close();
   }
   await page.goto('/signin');
-  await page.getByLabel('ایمیل', { exact: true }).fill(email);
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await page.getByLabel(messages.email, { exact: true }).fill(email);
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signin, exact: true }).click();
   await expect(page).toHaveURL('/account');
-  const editor = page.getByRole('region', { name: 'عکس پروفایل' });
+  const editor = page.getByRole('region', { name: messages.profilePhotoTitle });
   let nameSaveStarted = false;
   const prematurePhotoRequests: string[] = [];
   page.on('request', (request) => {
@@ -53,26 +54,30 @@ test('players preview both crops, retry failed replacements, and remove their pr
     if (path === '/api/v1/profile' && request.method() === 'PATCH') nameSaveStarted = true;
     if (path === api && !nameSaveStarted) prematurePhotoRequests.push(request.method());
   });
-  await expect(editor.getByText('ابتدا نام نمایشی خود را ذخیره کنید.')).toBeVisible();
-  await page.getByRole('textbox', { name: 'نام نمایشی', exact: true }).fill('Sara');
-  await page.getByRole('button', { name: 'ذخیرهٔ نام', exact: true }).click();
-  await expect(editor.getByLabel('انتخاب عکس')).toBeEnabled();
+  await expect(editor.getByText(messages.profilePhotoNameFirst)).toBeVisible();
+  await page.getByRole('textbox', { name: messages.displayName, exact: true }).fill('Sara');
+  await page.getByRole('button', { name: messages.profileSave, exact: true }).click();
+  await expect(editor.getByLabel(messages.profilePhotoChoose)).toBeEnabled();
   expect(prematurePhotoRequests).toEqual([]);
-  const file = editor.getByLabel('انتخاب عکس');
+  const file = editor.getByLabel(messages.profilePhotoChoose);
   if (test.info().project.name === 'desktop') {
-    const openCamera = editor.getByRole('button', { name: 'باز کردن دوربین' });
+    const openCamera = editor.getByRole('button', { name: messages.profilePhotoOpenCamera });
     await expect(openCamera).toBeVisible();
     await openCamera.click();
-    const camera = editor.getByLabel('پیش‌نمایش دوربین');
+    const camera = editor.getByLabel(messages.profilePhotoCameraPreview);
     await expect(camera).toBeVisible();
-    const shutter = editor.getByRole('button', { name: 'گرفتن عکس', exact: true });
+    const shutter = editor.getByRole('button', { name: messages.profilePhotoCamera, exact: true });
     await expect(shutter).toBeEnabled();
     await camera.evaluate((video: HTMLVideoElement) => {
       Object.assign(window, { testCamera: video.srcObject });
     });
     await shutter.click();
-    await expect(editor.getByRole('img', { name: 'پیش‌نمایش نمایه' })).toBeVisible();
-    await expect(editor.getByRole('img', { name: 'پیش‌نمایش کارت کشف' })).toBeVisible();
+    await expect(
+      editor.getByRole('img', { name: messages.profilePhotoAvatarPreview }),
+    ).toBeVisible();
+    await expect(
+      editor.getByRole('img', { name: messages.profilePhotoDiscoveryPreview }),
+    ).toBeVisible();
     await expect(camera).toHaveCount(0);
     expect(
       await page.evaluate(() =>
@@ -81,13 +86,13 @@ test('players preview both crops, retry failed replacements, and remove their pr
           .map((track) => track.readyState),
       ),
     ).toEqual(['ended']);
-    await editor.getByRole('button', { name: 'انصراف', exact: true }).click();
+    await editor.getByRole('button', { name: messages.cancel, exact: true }).click();
     await openCamera.click();
     await expect(shutter).toBeEnabled();
     await camera.evaluate((element) => {
       Reflect.set(window, 'testCamera', (element as HTMLVideoElement).srcObject);
     });
-    await editor.getByRole('button', { name: 'بستن دوربین' }).click();
+    await editor.getByRole('button', { name: messages.profilePhotoCloseCamera }).click();
     await expect(openCamera).toBeFocused();
     expect(
       await page.evaluate(() =>
@@ -102,7 +107,7 @@ test('players preview both crops, retry failed replacements, and remove their pr
       };
     });
     await openCamera.click();
-    await expect(editor.getByRole('alert')).toContainText('دوربین در دسترس نیست');
+    await expect(editor.getByRole('alert')).toContainText(messages.profilePhotoCameraUnavailable);
     await expect(file).toBeEnabled();
   }
   const pick = async (color: string, restoreFocus = false) => {
@@ -146,34 +151,36 @@ test('players preview both crops, retry failed replacements, and remove their pr
       resumed.resolve();
     }
   };
-  const save = editor.getByRole('button', { name: 'ذخیرهٔ عکس', exact: true });
-  const persisted = page.getByRole('img', { name: 'عکس ذخیره‌شدهٔ پروفایل' });
-  await expect(editor.getByText('JPEG، PNG یا WebP ثابت، تا ۴ مگابایت.')).toBeVisible();
+  const save = editor.getByRole('button', { name: messages.profilePhotoSave, exact: true });
+  const persisted = page.getByRole('img', { name: messages.profilePhotoAvatar });
+  await expect(editor.getByText(messages.profilePhotoHelp)).toBeVisible();
   await file.setInputFiles({
     name: 'unsupported.gif',
     mimeType: 'image/gif',
     buffer: Buffer.from('GIF'),
   });
   await expect(
-    editor.getByText('یک تصویر ثابت JPEG، PNG یا WebP انتخاب کنید.', { exact: true }),
+    editor.getByText(messages.profilePhotoErrors['unsupported-format'], { exact: true }),
   ).toBeVisible();
   await file.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('fake') });
-  await expect(editor.getByText('این فایل تصویر معتبر نیست.')).toBeVisible();
+  await expect(editor.getByText(messages.profilePhotoErrors['invalid-image'])).toBeVisible();
   await pick('red', true);
-  await expect(editor.getByRole('img', { name: 'پیش‌نمایش نمایه' })).toBeVisible();
-  await expect(editor.getByRole('img', { name: 'پیش‌نمایش کارت کشف' })).toBeVisible();
-  await editor.getByRole('slider', { name: 'موقعیت عمودی' }).press('End');
+  await expect(editor.getByRole('img', { name: messages.profilePhotoAvatarPreview })).toBeVisible();
+  await expect(
+    editor.getByRole('img', { name: messages.profilePhotoDiscoveryPreview }),
+  ).toBeVisible();
+  await editor.getByRole('slider', { name: messages.profilePhotoVertical }).press('End');
   await expect(persisted).toHaveCount(0);
   await save.click();
   await expect(persisted).toBeVisible();
-  const location = page.getByRole('region', { name: 'محدودهٔ بازی' });
-  await location.getByRole('button', { name: 'ویرایش محدودهٔ بازی' }).click();
-  await location.getByLabel('شهر', { exact: true }).selectOption('city-b');
-  await location.getByRole('button', { name: 'ذخیرهٔ محدودهٔ بازی' }).click();
-  await expect(location.getByText('محدودهٔ بازی ذخیره شد.')).toBeVisible();
-  await page.getByRole('textbox', { name: 'نام نمایشی', exact: true }).fill('Sara Court');
-  await page.getByRole('button', { name: 'ذخیرهٔ نام', exact: true }).click();
-  await expect(page.getByText('نام نمایشی ذخیره شد.', { exact: true })).toBeVisible();
+  const location = page.getByRole('region', { name: messages.profileLocationTitle });
+  await location.getByRole('button', { name: messages.profileLocationEdit }).click();
+  await location.getByLabel(messages.profileLocationCity, { exact: true }).selectOption('city-b');
+  await location.getByRole('button', { name: messages.profileLocationSave }).click();
+  await expect(location.getByText(messages.profileLocationSaved)).toBeVisible();
+  await page.getByRole('textbox', { name: messages.displayName, exact: true }).fill('Sara Court');
+  await page.getByRole('button', { name: messages.profileSave, exact: true }).click();
+  await expect(page.getByText(messages.profileSaved, { exact: true })).toBeVisible();
   await page.reload();
   await expect(persisted).toBeVisible();
 
@@ -189,14 +196,18 @@ test('players preview both crops, retry failed replacements, and remove their pr
   });
   expect(updatedName.status()).toBe(200);
   await save.click();
-  const resubmit = editor.getByRole('button', { name: 'تأیید دوبارهٔ ذخیرهٔ عکس' });
+  const resubmit = editor.getByRole('button', { name: messages.profilePhotoConfirmSave });
   await expect(resubmit).toBeVisible();
-  await expect(editor.getByRole('img', { name: 'پیش‌نمایش کارت کشف' })).toBeVisible();
+  await expect(
+    editor.getByRole('img', { name: messages.profilePhotoDiscoveryPreview }),
+  ).toBeVisible();
   await page.route(`**${api}`, (route) => route.abort(), { times: 1 });
   await resubmit.click();
-  await expect(editor.getByText('ذخیرهٔ تغییر تأیید نشد. دوباره تلاش کنید.')).toBeVisible();
+  await expect(editor.getByText(messages.profilePhotoUnconfirmed)).toBeVisible();
   await expect(persisted).toBeVisible();
-  await expect(editor.getByRole('img', { name: 'پیش‌نمایش کارت کشف' })).toBeVisible();
+  await expect(
+    editor.getByRole('img', { name: messages.profilePhotoDiscoveryPreview }),
+  ).toBeVisible();
 
   await page.route(
     `**${api}`,
@@ -207,13 +218,13 @@ test('players preview both crops, retry failed replacements, and remove their pr
     { times: 1 },
   );
   await save.click();
-  await expect(editor.getByText('عکس پروفایل ذخیره شد.')).toBeVisible();
+  await expect(editor.getByText(messages.profilePhotoSaved)).toBeVisible();
   await expect(persisted).toBeVisible();
-  await editor.getByRole('button', { name: 'حذف عکس', exact: true }).click();
+  await editor.getByRole('button', { name: messages.profilePhotoRemove, exact: true }).click();
   await expect(persisted).toBeVisible();
-  await editor.getByRole('button', { name: 'تأیید حذف عکس' }).click();
-  await expect(page.getByRole('img', { name: 'نمایهٔ پیش‌فرض' })).toBeVisible();
+  await editor.getByRole('button', { name: messages.profilePhotoConfirmRemove }).click();
+  await expect(page.getByRole('img', { name: messages.profileAvatarPlaceholder })).toBeVisible();
   await page.reload();
   await expect(persisted).toHaveCount(0);
-  await expect(page.getByRole('img', { name: 'نمایهٔ پیش‌فرض' })).toBeVisible();
+  await expect(page.getByRole('img', { name: messages.profileAvatarPlaceholder })).toBeVisible();
 });

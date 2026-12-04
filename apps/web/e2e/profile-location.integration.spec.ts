@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
+import { messages } from '../src/locales/fa-IR';
 
 const origin = 'http://127.0.0.1:3000';
 
@@ -36,16 +37,16 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   }
 
   await page.goto('/signin');
-  await page.getByLabel('ایمیل', { exact: true }).fill(email);
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await page.getByLabel(messages.email, { exact: true }).fill(email);
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signin, exact: true }).click();
   await expect(page).toHaveURL('/account');
 
-  const editor = page.getByRole('region', { name: 'محدودهٔ بازی' });
-  const edit = editor.getByRole('button', { name: 'ویرایش محدودهٔ بازی' });
-  const save = editor.getByRole('button', { name: 'ذخیرهٔ محدودهٔ بازی' });
-  const city = editor.getByLabel('شهر', { exact: true });
-  const neighborhood = editor.getByLabel('محله', { exact: true });
+  const editor = page.getByRole('region', { name: messages.profileLocationTitle });
+  const edit = editor.getByRole('button', { name: messages.profileLocationEdit });
+  const save = editor.getByRole('button', { name: messages.profileLocationSave });
+  const city = editor.getByLabel(messages.profileLocationCity, { exact: true });
+  const neighborhood = editor.getByLabel(messages.profileLocationNeighborhood, { exact: true });
   await edit.click();
   await expect(neighborhood).toBeDisabled();
 
@@ -53,13 +54,13 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
     times: 1,
   });
   await city.selectOption('city-a');
-  await expect(editor.getByRole('alert')).toContainText('دریافت گزینه‌های محدودهٔ بازی ممکن نشد.');
+  await expect(editor.getByRole('alert')).toContainText(messages.profileLocationLoadFailed);
   await expect(save).toBeDisabled();
   await expect(city).toHaveValue('city-a');
-  await editor.getByRole('button', { name: 'دریافت دوبارهٔ گزینه‌ها' }).click();
+  await editor.getByRole('button', { name: messages.profileLocationRetry }).click();
   await neighborhood.selectOption('area-a');
   await city.selectOption('city-b');
-  await expect(editor.getByText('محلهٔ انتخاب‌شده با تغییر شهر پاک شد.')).toBeVisible();
+  await expect(editor.getByText(messages.profileLocationCityChanged)).toBeVisible();
   await city.selectOption('city-a');
   await neighborhood.selectOption('area-a');
   await page.route(
@@ -71,7 +72,7 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
     { times: 1 },
   );
   await save.click();
-  await expect(editor.getByText('محدودهٔ بازی ذخیره شد.')).toBeVisible();
+  await expect(editor.getByText(messages.profileLocationSaved)).toBeVisible();
   await expect(edit).toBeFocused();
 
   await page.reload();
@@ -79,11 +80,11 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   await edit.click();
   await city.selectOption('city-b');
   await expect(neighborhood).toBeDisabled();
-  await expect(editor.getByText('برای این شهر محله‌ای در دسترس نیست.')).toBeVisible();
+  await expect(editor.getByText(messages.profileLocationCityOnly)).toBeVisible();
   await save.click();
-  const confirm = editor.getByRole('button', { name: 'تأیید تغییر محدوده' });
+  const confirm = editor.getByRole('button', { name: messages.profileLocationConfirmation });
   await expect(confirm).toBeFocused();
-  await editor.getByRole('button', { name: 'بازگشت به ویرایش' }).click();
+  await editor.getByRole('button', { name: messages.profileLocationBackToEdit }).click();
   await expect(city).toHaveValue('city-b');
   await page.reload();
   await expect(editor.getByText('محله آزمایشی الف', { exact: true })).toBeVisible();
@@ -92,10 +93,10 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   await city.selectOption('city-b');
   await save.click();
   await confirm.click();
-  await expect(editor.getByText('محدودهٔ بازی ذخیره شد.')).toBeVisible();
+  await expect(editor.getByText(messages.profileLocationSaved)).toBeVisible();
   await page.reload();
   await expect(editor.getByText('شهر آزمایشی ب', { exact: true })).toBeVisible();
-  await expect(editor.getByText('محدوده در سطح شهر ذخیره شده است.')).toBeVisible();
+  await expect(editor.getByText(messages.profileLocationSavedCityOnly)).toBeVisible();
   await expect(editor.getByText('محله آزمایشی الف', { exact: true })).toHaveCount(0);
 
   // Arrange a previously valid city whose catalog record is no longer available.
@@ -111,7 +112,7 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   }
   await page.reload();
   await expect(editor.getByText('شهر قبلی', { exact: true })).toBeVisible();
-  await expect(editor.getByText('شهر ذخیره‌شده دیگر قابل انتخاب نیست.')).toBeVisible();
+  await expect(editor.getByText(messages.profileLocationRepairCity)).toBeVisible();
   await edit.click();
   await expect(city).toHaveValue('');
   await expect(neighborhood).toBeDisabled();
@@ -141,9 +142,9 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   expect(otherSave.status()).toBe(200);
   await save.click();
   await confirm.click();
-  await expect(editor.getByText('پروفایل تغییر کرده است.')).toBeVisible();
+  await expect(editor.getByText(messages.profileLocationConflict)).toBeVisible();
   await expect(neighborhood).toHaveValue('area-a');
-  await editor.getByRole('button', { name: 'انصراف از ویرایش محدوده' }).click();
+  await editor.getByRole('button', { name: messages.profileLocationCancel }).click();
   await expect(edit).toBeFocused();
   await expect(editor.getByText('شهر آزمایشی ب', { exact: true })).toBeVisible();
 });
