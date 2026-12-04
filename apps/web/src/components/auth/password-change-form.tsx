@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import {
@@ -52,6 +52,13 @@ export function PasswordChangeForm() {
     busy = useRef(false);
   const request = useRef<AbortController | null>(null);
   const inputs = useRef<Partial<Record<keyof Values, HTMLInputElement | null>>>({});
+  const serverErrorFocus = useRef<keyof Values | null>(null);
+  useLayoutEffect(() => {
+    const field = serverErrorFocus.current;
+    serverErrorFocus.current = null;
+    if (status === 'ready' && field && errors[field]) inputs.current[field]?.focus();
+  }, [errors, status]);
+
   function clear() {
     setValues(empty());
     setVisible(false);
@@ -183,17 +190,13 @@ export function PasswordChangeForm() {
         setStatus('unavailable');
         setMessage(messages.changeSessionChanged);
       } else {
+        const incorrectCurrent = result.status === 'incorrect-current';
+        const field = incorrectCurrent ? 'currentPassword' : 'newPassword';
+        serverErrorFocus.current = field;
         setStatus('ready');
-        setErrors(
-          result.status === 'incorrect-current'
-            ? { currentPassword: messages.changeIncorrect }
-            : { newPassword: authMessages.passwordUnchanged },
-        );
-        requestAnimationFrame(() =>
-          inputs.current[
-            result.status === 'incorrect-current' ? 'currentPassword' : 'newPassword'
-          ]?.focus(),
-        );
+        setErrors({
+          [field]: incorrectCurrent ? messages.changeIncorrect : authMessages.passwordUnchanged,
+        });
       }
     } catch (error) {
       if (epoch.current !== generation) return;

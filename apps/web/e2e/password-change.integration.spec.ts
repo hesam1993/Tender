@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { messages } from '../src/locales/fa-IR';
 import { createDatabase } from '../../../packages/database/dist/index.js';
 const origin = 'http://127.0.0.1:3000',
   old = 'Abcdef1!',
@@ -45,25 +46,25 @@ async function actor(page: Page) {
 }
 async function login(page: Page, email: string, password = old) {
   await page.goto('/signin');
-  await page.getByLabel('ایمیل', { exact: true }).fill(email);
-  await page.getByLabel('رمز عبور', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await page.getByLabel(messages.email, { exact: true }).fill(email);
+  await page.getByLabel(messages.password, { exact: true }).fill(password);
+  await page.getByRole('button', { name: messages.signin, exact: true }).click();
   await expect(page).toHaveURL('/account');
   await expect(page.getByText(email, { exact: true })).toBeVisible();
 }
 async function settings(page: Page, email: string) {
   await login(page, email);
-  await page.getByRole('link', { name: 'تغییر رمز عبور', exact: true }).click();
+  await page.getByRole('link', { name: messages.changePassword, exact: true }).click();
   await expect(page).toHaveURL('/settings/password');
-  await expect(page.getByLabel('رمز عبور فعلی', { exact: true })).toBeVisible();
+  await expect(page.getByLabel(messages.currentPassword, { exact: true })).toBeVisible();
 }
 async function fill(page: Page, current = old, password = fresh) {
-  await page.getByLabel('رمز عبور فعلی', { exact: true }).fill(current);
-  await page.getByLabel('رمز عبور تازه', { exact: true }).fill(password);
-  await page.getByLabel('تکرار رمز عبور تازه', { exact: true }).fill(password);
+  await page.getByLabel(messages.currentPassword, { exact: true }).fill(current);
+  await page.getByLabel(messages.newPassword, { exact: true }).fill(password);
+  await page.getByLabel(messages.confirmPassword, { exact: true }).fill(password);
 }
 const submit = (page: Page) =>
-  page.getByRole('button', { name: 'ذخیرهٔ رمز عبور تازه', exact: true }).click();
+  page.getByRole('button', { name: messages.resetSubmit, exact: true }).click();
 test.beforeEach(() => {
   test.skip(!process.env.TEST_DATABASE_URL, 'Requires isolated real API fixture');
 });
@@ -87,32 +88,30 @@ test('real account/settings/current-password corrections, rotation, other-device
       ).status(),
     ).toBe(200);
     await settings(page, email);
-    await expect(page).toHaveTitle('تندر');
+    await expect(page).toHaveTitle(messages.brand);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const current = page.getByLabel('رمز عبور فعلی', { exact: true });
+    const current = page.getByLabel(messages.currentPassword, { exact: true });
     await expect(current).toHaveAttribute('autocomplete', 'current-password');
-    await expect(page.getByLabel('رمز عبور تازه', { exact: true })).toHaveAttribute(
+    await expect(page.getByLabel(messages.newPassword, { exact: true })).toHaveAttribute(
       'autocomplete',
       'new-password',
     );
-    await page.getByRole('button', { name: 'نمایش رمز عبور', exact: true }).first().click();
+    await page.getByRole('button', { name: messages.showPassword, exact: true }).first().click();
     await expect(current).toHaveAttribute('type', 'text');
     await fill(page, old, 'bad');
     await submit(page);
-    await expect(page.getByLabel('رمز عبور تازه', { exact: true })).toBeFocused();
-    await expect(page.getByLabel('رمز عبور تازه', { exact: true })).toHaveAttribute(
+    await expect(page.getByLabel(messages.newPassword, { exact: true })).toBeFocused();
+    await expect(page.getByLabel(messages.newPassword, { exact: true })).toHaveAttribute(
       'aria-invalid',
       'true',
     );
     await fill(page);
-    await page.getByLabel('تکرار رمز عبور تازه', { exact: true }).fill('Otherpass3!');
+    await page.getByLabel(messages.confirmPassword, { exact: true }).fill('Otherpass3!');
     await submit(page);
-    await expect(page.getByLabel('تکرار رمز عبور تازه', { exact: true })).toBeFocused();
+    await expect(page.getByLabel(messages.confirmPassword, { exact: true })).toBeFocused();
     await fill(page, 'wrong');
     await submit(page);
-    await expect(
-      page.getByText('رمز عبور فعلی درست نیست. دوباره وارد کنید.', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText(messages.changeIncorrect, { exact: true })).toBeVisible();
     await expect(current).toHaveValue('');
     await expect(current).toBeFocused();
     const before = await (await context.request.get('/api/v1/auth/current-session')).json();
@@ -122,7 +121,7 @@ test('real account/settings/current-password corrections, rotation, other-device
       fullPage: true,
     });
     await submit(page);
-    await expect(page.getByRole('status')).toContainText('رمز عبور تغییر کرد');
+    await expect(page.getByRole('status')).toContainText(messages.changeSuccess);
     await page.screenshot({
       path: info.outputPath('tender-change-success.png'),
       fullPage: true,
@@ -138,9 +137,9 @@ test('real account/settings/current-password corrections, rotation, other-device
         })
       ).status(),
     ).toBe(401);
-    await page.getByRole('link', { name: 'بازگشت به حساب', exact: true }).click();
+    await page.getByRole('link', { name: messages.backAccount, exact: true }).click();
     await expect(page.getByText(email, { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
+    await page.getByRole('button', { name: messages.signOut, exact: true }).click();
     await expect(page).toHaveURL('/signin');
     await login(page, email, fresh);
     expect(errors).toEqual([]);
@@ -178,13 +177,13 @@ test('logout queued in another tab during a committed delayed change revokes the
   await fill(page);
   await submit(page);
   await done;
-  await tab.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
-  await expect(tab.getByText(/خروج از سرور در انتظار اتصال/)).toBeVisible();
+  await tab.getByRole('button', { name: messages.signOut, exact: true }).click();
+  await expect(tab.getByText(messages.signOutPending)).toBeVisible();
   release();
   await expect
     .poll(async () => (await context.request.get('/api/v1/auth/current-session')).status())
     .toBe(401);
-  await expect(page.getByLabel('رمز عبور فعلی', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel(messages.currentPassword, { exact: true })).toHaveCount(0);
   await tab.close();
 });
 
@@ -202,7 +201,7 @@ test('lost real committed response gives uncertain feedback and supports explici
   });
   await fill(page);
   await submit(page);
-  await expect(page.getByRole('status')).toContainText('نتیجهٔ تغییر رمز عبور تأیید نشد');
+  await expect(page.getByRole('status')).toContainText(messages.changeUncertain);
   expect(count).toBe(1);
   await expect(page.locator('input')).toHaveCount(0);
   await context.setOffline(false);
@@ -226,7 +225,7 @@ test('stale A form after same-password B cookie switch never changes B', async (
     ).status(),
   ).toBe(200);
   await submit(page);
-  await expect(page.getByRole('status')).toContainText('نشست حساب تغییر کرده است');
+  await expect(page.getByRole('status')).toContainText(messages.changeSessionChanged);
   expect(
     (
       await context.request.post('/api/v1/auth/sign-in', {
@@ -270,8 +269,8 @@ test('passwords stay transient across pagehide/BFCache and never enter browser s
   await page.evaluate(() =>
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
   );
-  await expect(page.getByLabel('رمز عبور فعلی', { exact: true })).toHaveValue('');
-  await expect(page.getByLabel('رمز عبور تازه', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel(messages.currentPassword, { exact: true })).toHaveValue('');
+  await expect(page.getByLabel(messages.newPassword, { exact: true })).toHaveValue('');
 });
 
 test('after rotation offline logout survives reload and revokes the actual replacement on reconnect', async ({
@@ -282,17 +281,17 @@ test('after rotation offline logout survives reload and revokes the actual repla
   await settings(page, email);
   await fill(page);
   await submit(page);
-  await expect(page.getByRole('status')).toContainText('رمز عبور تغییر کرد');
-  await page.getByRole('link', { name: 'بازگشت به حساب', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText(messages.changeSuccess);
+  await page.getByRole('link', { name: messages.backAccount, exact: true }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
   let blocked = true;
   await page.route('**/api/v1/auth/sign-out', (route) =>
     blocked ? route.abort('failed') : route.continue(),
   );
-  await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
-  await expect(page.getByText(/خروج از سرور در انتظار اتصال/)).toBeVisible();
+  await page.getByRole('button', { name: messages.signOut, exact: true }).click();
+  await expect(page.getByText(messages.signOutPending)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/خروج از سرور در انتظار اتصال/)).toBeVisible();
+  await expect(page.getByText(messages.signOutPending)).toBeVisible();
   blocked = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect
@@ -323,12 +322,7 @@ for (const failure of ['locks', 'storage'] as const) {
     }, failure);
     await fill(page);
     await submit(page);
-    await expect(
-      page.getByText(
-        'هماهنگی یا ذخیره‌سازی مرورگر در دسترس نیست. تغییر رمز عبور ارسال نشد؛ دسترسی مرورگر را بررسی و دوباره تلاش کنید.',
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(page.getByText(messages.resetCoordinationFailure, { exact: true })).toBeVisible();
     expect(requests).toBe(0);
     if (failure === 'storage')
       await page.evaluate(() => {
@@ -356,18 +350,13 @@ test('storage failure after actual commit reports committed change and permits a
   });
   await fill(page);
   await submit(page);
-  await expect(
-    page.getByText(
-      'رمز عبور در سرور تغییر کرد؛ دسترسی این مرورگر هنوز برقرار نیست. وضعیت خروج، اتصال و ذخیره‌سازی را بررسی کنید.',
-      { exact: true },
-    ),
-  ).toBeVisible();
+  await expect(page.getByText(messages.changeLocalFailure, { exact: true })).toBeVisible();
   await expect(page.locator('input')).toHaveCount(0);
   await page.evaluate(() => {
     IDBDatabase.prototype.transaction = Reflect.get(window, 'savedAuthTransaction');
   });
-  await page.getByRole('button', { name: 'بررسی دوبارهٔ حساب', exact: true }).click();
-  await expect(page.getByLabel('رمز عبور فعلی', { exact: true })).toHaveValue('');
+  await page.getByRole('button', { name: messages.refreshAccount, exact: true }).click();
+  await expect(page.getByLabel(messages.currentPassword, { exact: true })).toHaveValue('');
   expect((await context.request.get('/api/v1/auth/current-session')).status()).toBe(200);
 });
 
@@ -397,12 +386,12 @@ test('slow cookie response keeps duplicate submission blocked after waiting feed
   await submit(page);
   await entered;
   await page.clock.fastForward(20001);
-  await expect(page.getByRole('status')).toContainText('پاسخ سرور هنوز نرسیده است');
+  await expect(page.getByRole('status')).toContainText(messages.resetWaiting);
   await expect(
-    page.getByRole('button', { name: 'در حال تغییر رمز عبور…', exact: true }),
+    page.getByRole('button', { name: messages.resetPending, exact: true }),
   ).toBeDisabled();
   await page.locator('form').dispatchEvent('submit');
   expect(requests).toBe(1);
   release();
-  await expect(page.getByRole('status')).toContainText('رمز عبور تغییر کرد');
+  await expect(page.getByRole('status')).toContainText(messages.changeSuccess);
 });
