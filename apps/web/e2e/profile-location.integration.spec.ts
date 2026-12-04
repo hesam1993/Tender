@@ -58,8 +58,21 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   await expect(city).toHaveValue('city-a');
   await editor.getByRole('button', { name: 'دریافت دوبارهٔ گزینه‌ها' }).click();
   await neighborhood.selectOption('area-a');
+  await city.selectOption('city-b');
+  await expect(editor.getByText('محلهٔ انتخاب‌شده با تغییر شهر پاک شد.')).toBeVisible();
+  await city.selectOption('city-a');
+  await neighborhood.selectOption('area-a');
+  await page.route(
+    '**/api/v1/profile/location',
+    async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await save.click();
   await expect(editor.getByText('محدودهٔ بازی ذخیره شد.')).toBeVisible();
+  await expect(edit).toBeFocused();
 
   await page.reload();
   await expect(editor.getByText('محله آزمایشی الف', { exact: true })).toBeVisible();
@@ -68,7 +81,7 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   await expect(neighborhood).toBeDisabled();
   await expect(editor.getByText('برای این شهر محله‌ای در دسترس نیست.')).toBeVisible();
   await save.click();
-  const confirm = editor.getByRole('button', { name: 'تأیید تغییر شهر' });
+  const confirm = editor.getByRole('button', { name: 'تأیید تغییر محدوده' });
   await expect(confirm).toBeFocused();
   await editor.getByRole('button', { name: 'بازگشت به ویرایش' }).click();
   await expect(city).toHaveValue('city-b');
@@ -82,6 +95,7 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   await expect(editor.getByText('محدودهٔ بازی ذخیره شد.')).toBeVisible();
   await page.reload();
   await expect(editor.getByText('شهر آزمایشی ب', { exact: true })).toBeVisible();
+  await expect(editor.getByText('محدوده در سطح شهر ذخیره شده است.')).toBeVisible();
   await expect(editor.getByText('محله آزمایشی الف', { exact: true })).toHaveCount(0);
 
   // Arrange a previously valid city whose catalog record is no longer available.
@@ -107,4 +121,29 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   await save.click();
   await expect(editor.getByText('محله آزمایشی ج', { exact: true })).toBeVisible();
   await expect(editor.getByText('شهر قبلی', { exact: true })).toHaveCount(0);
+
+  // A concurrent save refreshes the account summary without replacing an open draft.
+  await edit.click();
+  await city.selectOption('city-a');
+  await neighborhood.selectOption('area-a');
+  const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+  const apiHeaders = { Origin: origin, 'X-Tender-Session-Id': session.id };
+  const latest = await (await page.request.get('/api/v1/profile', { headers: apiHeaders })).json();
+  const otherSave = await page.request.patch('/api/v1/profile/location', {
+    headers: apiHeaders,
+    data: {
+      version: latest.version,
+      cityId: 'city-b',
+      neighborhoodId: null,
+      confirmNeighborhoodRemoval: true,
+    },
+  });
+  expect(otherSave.status()).toBe(200);
+  await save.click();
+  await confirm.click();
+  await expect(editor.getByText('پروفایل تغییر کرده است.')).toBeVisible();
+  await expect(neighborhood).toHaveValue('area-a');
+  await editor.getByRole('button', { name: 'انصراف از ویرایش محدوده' }).click();
+  await expect(edit).toBeFocused();
+  await expect(editor.getByText('شهر آزمایشی ب', { exact: true })).toBeVisible();
 });

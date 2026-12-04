@@ -166,6 +166,11 @@ test('players preview both crops, retry failed replacements, and remove their pr
   await expect(persisted).toHaveCount(0);
   await save.click();
   await expect(persisted).toBeVisible();
+  const location = page.getByRole('region', { name: 'محدودهٔ بازی' });
+  await location.getByRole('button', { name: 'ویرایش محدودهٔ بازی' }).click();
+  await location.getByLabel('شهر', { exact: true }).selectOption('city-b');
+  await location.getByRole('button', { name: 'ذخیرهٔ محدودهٔ بازی' }).click();
+  await expect(location.getByText('محدودهٔ بازی ذخیره شد.')).toBeVisible();
   await page.getByRole('textbox', { name: 'نام نمایشی', exact: true }).fill('Sara Court');
   await page.getByRole('button', { name: 'ذخیرهٔ نام', exact: true }).click();
   await expect(page.getByText('نام نمایشی ذخیره شد.', { exact: true })).toBeVisible();
@@ -174,9 +179,13 @@ test('players preview both crops, retry failed replacements, and remove their pr
 
   await pick('green');
   const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+  const profileHeaders = { Origin: origin, 'X-Tender-Session-Id': session.id };
+  const { version } = await (
+    await page.request.get('/api/v1/profile', { headers: profileHeaders })
+  ).json();
   const updatedName = await page.request.patch('/api/v1/profile', {
-    headers: { Origin: origin, 'X-Tender-Session-Id': session.id },
-    data: { displayName: 'Sára', version: 3 },
+    headers: profileHeaders,
+    data: { displayName: 'Sára', version },
   });
   expect(updatedName.status()).toBe(200);
   await save.click();

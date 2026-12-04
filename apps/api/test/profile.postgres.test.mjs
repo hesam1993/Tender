@@ -229,6 +229,14 @@ test(
         assert.equal(retiredArea.location.status, 'neighborhood-required');
         assert.equal(retiredArea.location.neighborhood.label, area.label);
         assert.ok(retiredArea.missingFields.includes('neighborhood'));
+        const clearRetiredArea = await saveLocation(player, {
+          ...cityA,
+          version: 1,
+          neighborhoodId: null,
+        });
+        assert.equal(clearRetiredArea.status, 409);
+        assert.deepEqual(await clearRetiredArea.json(), { code: 'location-confirmation-required' });
+
         assert.equal((await saveLocation(player, { ...cityA, version: 1 })).status, 400);
 
         city.active = false;

@@ -22,16 +22,9 @@ export class ProfileController {
 
   @Patch()
   update(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
-    return this.respond(res, async () => {
-      if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('application/json'))
-        return res.status(403).json({ message: messages.forbidden });
-      const result = await this.profile.update(
-        this.cookies(req),
-        req.get(profileSessionHeader),
-        body,
-      );
-      return result.status === 'saved' ? res.json(result.profile) : res.status(409).json(result);
-    });
+    return this.respondToUpdate(req, res, () =>
+      this.profile.update(this.cookies(req), req.get(profileSessionHeader), body),
+    );
   }
 
   @Get('location/options')
@@ -49,14 +42,20 @@ export class ProfileController {
 
   @Patch('location')
   updateLocation(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respondToUpdate(req, res, () =>
+      this.profile.updateLocation(this.cookies(req), req.get(profileSessionHeader), body),
+    );
+  }
+
+  private respondToUpdate(
+    req: Request,
+    res: Response,
+    update: () => ReturnType<ProfileService['update']>,
+  ) {
     return this.respond(res, async () => {
       if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('application/json'))
         return res.status(403).json({ message: messages.forbidden });
-      const result = await this.profile.updateLocation(
-        this.cookies(req),
-        req.get(profileSessionHeader),
-        body,
-      );
+      const result = await update();
       return result.status === 'saved' ? res.json(result.profile) : res.status(409).json(result);
     });
   }

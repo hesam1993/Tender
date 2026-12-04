@@ -133,8 +133,10 @@ export const messages = {
   profileLocationRetry: 'دریافت دوبارهٔ گزینه‌ها',
   profileLocationSave: 'ذخیرهٔ محدودهٔ بازی',
   profileLocationSaved: 'محدودهٔ بازی ذخیره شد.',
-  profileLocationCityChanged: 'با تغییر شهر، محلهٔ قبلی از محدودهٔ بازی حذف می‌شود.',
-  profileLocationCityConfirmation: 'تأیید تغییر شهر',
+  profileLocationCityChanged: 'محلهٔ انتخاب‌شده با تغییر شهر پاک شد.',
+  profileLocationClearNeighborhood: 'با ذخیرهٔ این تغییر، محلهٔ قبلی از محدودهٔ بازی حذف می‌شود.',
+  profileLocationConfirmation: 'تأیید تغییر محدوده',
+  profileLocationSavedCityOnly: 'محدوده در سطح شهر ذخیره شده است.',
   profileLocationBackToEdit: 'بازگشت به ویرایش',
   profileLocationConflict:
     'پروفایل تغییر کرده است. محدودهٔ ذخیره‌شده را بررسی کنید و دوباره ذخیره کنید.',

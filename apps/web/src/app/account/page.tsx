@@ -207,9 +207,14 @@ export default function AccountPage() {
             visible={account !== null}
             nameVersion={profile ? (profile.displayName ? profile.version : 0) : null}
             onAvatar={reportAvatar}
-            onSavedVersion={(from, to) =>
-              setRelatedVersion({ sessionId: profileSessionId, from, to })
-            }
+            onSavedVersion={(from, to) => {
+              setProfileState((previous) =>
+                previous?.sessionId === profileSessionId && previous.profile.version === from
+                  ? { ...previous, profile: { ...previous.profile, version: to } }
+                  : previous,
+              );
+              setRelatedVersion({ sessionId: profileSessionId, from, to });
+            }}
             onSessionChanged={editorSessionChanged}
           />
           {profile ? (
@@ -218,6 +223,7 @@ export default function AccountPage() {
                 sessionId={profileSessionId}
                 profile={profile}
                 onSessionChanged={editorSessionChanged}
+                onProfileObserved={(next) => reportProfile(profileSessionId, next)}
                 onSaved={(next, from) => {
                   reportProfile(profileSessionId, next);
                   setRelatedVersion({ sessionId: profileSessionId, from, to: next.version });

@@ -124,7 +124,7 @@ export class ProfileService {
     if ((current?.version ?? 0) !== update.version) return this.versionConflict(client, current);
     if (
       current?.neighborhood_id &&
-      current.city_id !== update.cityId &&
+      (current.city_id !== update.cityId || update.neighborhoodId === null) &&
       !update.confirmNeighborhoodRemoval
     ) {
       throw new ProfileLocationError('location-confirmation-required');

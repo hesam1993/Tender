@@ -10,6 +10,7 @@ type EditorProps = {
   sessionId: string;
   profile: PlayerProfile;
   onSaved: (profile: PlayerProfile, from: number) => void;
+  onProfileObserved: (profile: PlayerProfile) => void;
   onSessionChanged: () => void;
 };
 
@@ -34,10 +35,16 @@ export function ProfileLocationEditor({
   sessionId,
   profile,
   onSaved,
+  onProfileObserved,
   onSessionChanged,
 }: EditorProps) {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  function closeForm() {
+    setEditing(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
   const location = profile.location;
   const repair =
     location?.status === 'city-unavailable'
@@ -56,20 +63,25 @@ export function ProfileLocationEditor({
       <p className="text-muted-foreground">{messages.profileLocationHelp}</p>
       {location ? <SavedLocation location={location} /> : null}
       {repair ? <p role="status">{repair}</p> : null}
+      {location?.status === 'current' && !location.neighborhood ? (
+        <p>{messages.profileLocationSavedCityOnly}</p>
+      ) : null}
       {editing ? (
         <LocationForm
           sessionId={sessionId}
           profile={profile}
           onSessionChanged={onSessionChanged}
-          onCancel={() => setEditing(false)}
+          onProfileObserved={onProfileObserved}
+          onCancel={closeForm}
           onSaved={(next, from) => {
             onSaved(next, from);
-            setEditing(false);
+            closeForm();
             setSaved(true);
           }}
         />
       ) : (
         <Button
+          ref={editButton}
           type="button"
           variant="outline"
           onClick={() => {
@@ -115,6 +127,7 @@ function LocationForm({
   sessionId,
   profile,
   onSaved,
+  onProfileObserved,
   onSessionChanged,
   onCancel,
 }: EditorProps & { onCancel: () => void }) {
@@ -128,7 +141,9 @@ function LocationForm({
   const [mode, setMode] = useState<
     'editing' | 'confirm' | 'saving' | 'conflict' | 'invalid' | 'failed'
   >('editing');
+  const [draftAreaCleared, setDraftAreaCleared] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
+  const form = useRef<HTMLFormElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const cities = useOptions(sessionId, onSessionChanged);
@@ -142,19 +157,26 @@ function LocationForm({
   const cityOnly = options?.length === 0;
   const valid = !!city && (cityOnly || !!area);
   const clearingSavedArea =
-    !!city && !!base.location?.neighborhood && base.location.city.id !== city;
+    !!city && !!base.location?.neighborhood && (base.location.city.id !== city || cityOnly);
   const saving = mode === 'saving';
   const confirming = mode === 'confirm';
 
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
+    form.current?.focus();
     return () => controller.abort();
   }, []);
 
   useEffect(() => {
     if (confirming) confirmButton.current?.focus();
   }, [confirming]);
+
+  function showConflict(current: PlayerProfile) {
+    onProfileObserved(current);
+    setBase(current);
+    setMode('conflict');
+  }
 
   async function save(confirmNeighborhoodRemoval: true | undefined) {
     const signal = lifetime.current?.signal;
@@ -169,13 +191,25 @@ function LocationForm({
     const result = await requestPlayerProfile(sessionId, signal, update);
     if (signal.aborted) return;
     if (result.status === 'current') onSaved(result.profile, base.version);
-    else if (result.status === 'profile-conflict') {
-      setBase(result.profile);
-      setMode('conflict');
-    } else if (result.status === 'session-changed') onSessionChanged();
+    else if (result.status === 'profile-conflict') showConflict(result.profile);
+    else if (result.status === 'session-changed') onSessionChanged();
     else if (result.status === 'location-confirmation-required') setMode('confirm');
     else if (result.status === 'invalid-location') setMode('invalid');
-    else setMode('failed');
+    else if (result.status === 'unavailable') {
+      const recovered = await requestPlayerProfile(sessionId, signal);
+      if (signal.aborted) return;
+      if (recovered.status === 'session-changed') onSessionChanged();
+      else if (
+        recovered.status === 'current' &&
+        recovered.profile.version === base.version + 1 &&
+        recovered.profile.location?.city.id === update.cityId &&
+        (recovered.profile.location.neighborhood?.id ?? null) === update.neighborhoodId
+      ) {
+        onSaved(recovered.profile, base.version);
+      } else if (recovered.status === 'current' && recovered.profile.version !== base.version) {
+        showConflict(recovered.profile);
+      } else setMode('failed');
+    } else setMode('failed');
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -196,7 +230,14 @@ function LocationForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" aria-busy={saving || loading}>
+    <form
+      ref={form}
+      tabIndex={-1}
+      aria-label={messages.profileLocationEdit}
+      onSubmit={submit}
+      className="flex flex-col gap-4"
+      aria-busy={saving || loading}
+    >
       <Field>
         <FieldLabel htmlFor="profile-location-city">{messages.profileLocationCity}</FieldLabel>
         <select
@@ -205,6 +246,7 @@ function LocationForm({
           disabled={cities.result?.status !== 'ready' || saving || confirming}
           value={city}
           onChange={(event) => {
+            setDraftAreaCleared(!!neighborhoodId);
             setCityId(event.target.value);
             setNeighborhoodId('');
             setMode('editing');
@@ -231,6 +273,7 @@ function LocationForm({
           value={area}
           onChange={(event) => {
             setNeighborhoodId(event.target.value);
+            setDraftAreaCleared(false);
             setMode('editing');
           }}
         >
@@ -247,8 +290,9 @@ function LocationForm({
         <p role="status">{messages.profileLocationNoCities}</p>
       ) : null}
       {cityOnly ? <p role="status">{messages.profileLocationCityOnly}</p> : null}
+      {draftAreaCleared ? <p role="status">{messages.profileLocationCityChanged}</p> : null}
       {clearingSavedArea && !confirming ? (
-        <p role="status">{messages.profileLocationCityChanged}</p>
+        <p role="status">{messages.profileLocationClearNeighborhood}</p>
       ) : null}
       {lookupError || lookupInvalid || mode === 'invalid' ? (
         <Alert role="alert">
@@ -266,7 +310,6 @@ function LocationForm({
         <Alert role="alert">
           <AlertDescription>
             <p>{messages.profileLocationConflict}</p>
-            {base.location ? <SavedLocation location={base.location} /> : null}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -280,9 +323,9 @@ function LocationForm({
       </Button>
       {confirming ? (
         <div className="flex flex-col gap-3">
-          <p role="alert">{messages.profileLocationCityChanged}</p>
+          <p role="alert">{messages.profileLocationClearNeighborhood}</p>
           <Button ref={confirmButton} type="button" onClick={() => void save(true)}>
-            {messages.profileLocationCityConfirmation}
+            {messages.profileLocationConfirmation}
           </Button>
           <Button
             type="button"
