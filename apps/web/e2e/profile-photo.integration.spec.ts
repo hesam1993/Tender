@@ -46,7 +46,7 @@ test('players preview both crops, retry failed replacements, and remove their pr
   await page.getByRole('textbox', { name: 'نام نمایشی', exact: true }).fill('Sara');
   await page.getByRole('button', { name: 'ذخیرهٔ نام', exact: true }).click();
   const file = editor.getByLabel('انتخاب عکس');
-  const pick = async (color: string) => {
+  const pick = async (color: string, restoreFocus = false) => {
     const base64 = await page.evaluate((fill) => {
       const canvas = document.createElement('canvas');
       canvas.width = 480;
@@ -56,17 +56,42 @@ test('players preview both crops, retry failed replacements, and remove their pr
       context.fillRect(0, 0, canvas.width, canvas.height);
       return canvas.toDataURL('image/png').split(',')[1]!;
     }, color);
-    await file.setInputFiles({
+    const selected = {
       name: 'photo.png',
       mimeType: 'image/png',
       buffer: Buffer.from(base64, 'base64'),
-    });
+    };
+    if (!restoreFocus) return file.setInputFiles(selected);
+
+    const opened = page.waitForEvent('filechooser');
+    await file.click();
+    const chooser = await opened;
+    const rechecking = Promise.withResolvers<void>();
+    const resumed = Promise.withResolvers<void>();
+    await page.route(
+      '**/api/v1/auth/current-session',
+      async (route) => {
+        rechecking.resolve();
+        await resumed.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await rechecking.promise;
+      await expect(editor).toBeHidden();
+      expect(await chooser.element().evaluate((element) => element.isConnected)).toBe(true);
+      await chooser.setFiles(selected);
+    } finally {
+      resumed.resolve();
+    }
   };
   const save = editor.getByRole('button', { name: 'ذخیرهٔ عکس', exact: true });
   const persisted = page.getByRole('img', { name: 'عکس ذخیره‌شدهٔ پروفایل' });
   await file.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('fake') });
   await expect(editor.getByText('این فایل تصویر معتبر نیست.')).toBeVisible();
-  await pick('red');
+  await pick('red', true);
   await expect(editor.getByRole('img', { name: 'پیش‌نمایش نمایه' })).toBeVisible();
   await expect(editor.getByRole('img', { name: 'پیش‌نمایش کارت کشف' })).toBeVisible();
   await editor.getByRole('slider', { name: 'موقعیت عمودی' }).press('End');

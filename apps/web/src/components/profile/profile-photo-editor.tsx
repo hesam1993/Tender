@@ -298,7 +298,7 @@ export function ProfilePhotoEditor({
     setFocal({ ...focal, [axis]: Number(value) / 100 });
   }
 
-  if (!visible) return null;
+  // The native picker may restore focus before delivering its file to this input.
   const ready = Boolean(current?.version) && nameVersion !== 0;
   const confirmation = removeVersion !== null;
   const feedback = {
@@ -312,7 +312,7 @@ export function ProfilePhotoEditor({
   return (
     <section
       aria-labelledby="profile-photo-title"
-      className="flex flex-col gap-3"
+      className={visible ? 'flex flex-col gap-3' : 'hidden'}
       aria-busy={pending}
     >
       <h2 id="profile-photo-title" className="text-xl font-semibold">
