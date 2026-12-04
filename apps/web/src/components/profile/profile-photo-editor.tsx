@@ -19,6 +19,7 @@ import {
   submitPhoto,
   type PhotoSubmission,
 } from '@/lib/profile-photo-client';
+import { ProfilePhotoCamera } from './profile-photo-camera';
 import { messages } from '@/locales/fa-IR';
 
 type Draft = { file: File; url: string; width: number; height: number; version: number };
@@ -118,7 +119,9 @@ export function ProfilePhotoEditor({
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
-    setNativeCapture('capture' in HTMLInputElement.prototype && navigator.maxTouchPoints > 0);
+    setNativeCapture(
+      'capture' in HTMLInputElement.prototype && matchMedia('(pointer: coarse)').matches,
+    );
     window.addEventListener('pagehide', discard);
     return () => {
       controller.abort();
@@ -184,10 +187,14 @@ export function ProfilePhotoEditor({
     }
   }, [pending, removeVersion, draft]);
 
-  async function pick(event: ChangeEvent<HTMLInputElement>) {
+  function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !current?.version || pending) return;
+    if (file) void previewPhoto(file);
+  }
+
+  async function previewPhoto(file: File) {
+    if (!current?.version || pending) return;
     discard();
     if (file.size > profilePhotoLimits.bytes) return setError('too-large');
     if (file.type && !supportedMimes.includes(file.type)) return setError('unsupported-format');
@@ -345,7 +352,7 @@ export function ProfilePhotoEditor({
             onChange={(event) => void pick(event)}
           />
           <FieldDescription id="profile-photo-help">{messages.profilePhotoHelp}</FieldDescription>
-          {nativeCapture && (
+          {nativeCapture ? (
             <>
               <input
                 ref={cameraInput}
@@ -364,6 +371,11 @@ export function ProfilePhotoEditor({
                 {messages.profilePhotoCamera}
               </Button>
             </>
+          ) : (
+            <ProfilePhotoCamera
+              disabled={pending || confirmation}
+              onPhoto={(photo) => void previewPhoto(photo)}
+            />
           )}
         </Field>
       )}

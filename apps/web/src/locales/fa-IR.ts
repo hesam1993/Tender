@@ -121,6 +121,12 @@ export const messages = {
   profilePhotoTitle: 'عکس پروفایل',
   profilePhotoChoose: 'انتخاب عکس',
   profilePhotoCamera: 'گرفتن عکس',
+  profilePhotoOpenCamera: 'باز کردن دوربین',
+  profilePhotoCloseCamera: 'بستن دوربین',
+  profilePhotoCameraPreview: 'پیش‌نمایش دوربین',
+  profilePhotoOpeningCamera: 'در حال باز کردن دوربین…',
+  profilePhotoCameraUnavailable:
+    'دوربین در دسترس نیست یا اجازهٔ استفاده از آن داده نشد. می‌توانید فایلی انتخاب کنید.',
   profilePhotoNameFirst: 'ابتدا نام نمایشی خود را ذخیره کنید.',
   profilePhotoHelp: 'جی‌پگ، پی‌ان‌جی یا وب‌پی ثابت، تا ۴ مگابایت.',
   profilePhotoAvatar: 'عکس ذخیره‌شدهٔ پروفایل',
