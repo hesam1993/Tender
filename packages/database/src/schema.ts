@@ -181,6 +181,14 @@ export const profilePhotoOperation = pgTable(
   ],
 );
 
+export const catalogCity = pgTable('catalog_city', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull(),
+  searchKey: text('search_key').notNull(),
+  neighborhoodsReviewed: boolean('neighborhoods_reviewed').notNull().default(false),
+  retiredAt: timestamp('retired_at', { withTimezone: true }),
+});
+
 export const playerProfile = pgTable('player_profile', {
   userId: text('user_id')
     .primaryKey()
