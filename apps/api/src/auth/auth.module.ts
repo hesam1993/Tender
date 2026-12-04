@@ -1,6 +1,7 @@
 import { SessionManagementService } from './session-management.service.js';
-import { Module, Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
-import { createDatabase } from '@tender/database';
+import { Module } from '@nestjs/common';
+import type { createDatabase } from '@tender/database';
+import { DATABASE, DatabaseModule } from '../database.module.js';
 import { PasswordRecoveryService } from './password-recovery.service.js';
 import { AuthController } from './auth.controller.js';
 import { EmailVerificationService } from './email-verification.service.js';
@@ -11,25 +12,11 @@ import { SessionController } from './session.controller.js';
 import { PasswordChangeService } from './password-change.service.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { SignOutService } from './sign-out.service.js';
-const DATABASE = Symbol('auth-database');
-@Injectable()
-class DatabaseLifecycle implements OnApplicationShutdown {
-  constructor(@Inject(DATABASE) private readonly database: ReturnType<typeof createDatabase>) {}
-  async onApplicationShutdown() {
-    await this.database.close();
-  }
-}
 @Module({
+  imports: [DatabaseModule],
   controllers: [AuthController, SessionController],
   exports: [SessionService],
   providers: [
-    {
-      provide: DATABASE,
-      useFactory: () => {
-        if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-        return createDatabase(process.env.DATABASE_URL);
-      },
-    },
     {
       provide: RegistrationService,
       inject: [DATABASE],
@@ -83,7 +70,6 @@ class DatabaseLifecycle implements OnApplicationShutdown {
       inject: [SessionService],
       useFactory: (sessions: SessionService) => new SessionManagementService(sessions),
     },
-    DatabaseLifecycle,
     ...[SignInService, SessionService].map((service) => ({
       provide: service,
       inject: [DATABASE, RegistrationService],

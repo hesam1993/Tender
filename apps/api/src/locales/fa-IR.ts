@@ -1,5 +1,6 @@
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const messages = {
+  catalogCityNotFound: 'این شهر در فهرست یافت نشد.',
   forbidden: 'درخواست مجاز نیست.',
   invalidInput: 'اطلاعات را بررسی کنید.',
   retryLater: 'لطفاً کمی بعد دوباره تلاش کنید.',
