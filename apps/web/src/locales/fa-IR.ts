@@ -128,7 +128,7 @@ export const messages = {
   profilePhotoCameraUnavailable:
     'دوربین در دسترس نیست یا اجازهٔ استفاده از آن داده نشد. می‌توانید فایلی انتخاب کنید.',
   profilePhotoNameFirst: 'ابتدا نام نمایشی خود را ذخیره کنید.',
-  profilePhotoHelp: 'جی‌پگ، پی‌ان‌جی یا وب‌پی ثابت، تا ۴ مگابایت.',
+  profilePhotoHelp: 'JPEG، PNG یا WebP ثابت، تا ۴ مگابایت.',
   profilePhotoAvatar: 'عکس ذخیره‌شدهٔ پروفایل',
   profilePhotoAvatarPreview: 'پیش‌نمایش نمایه',
   profilePhotoDiscoveryPreview: 'پیش‌نمایش کارت کشف',
@@ -154,7 +154,7 @@ export const messages = {
     'too-small': 'تصویر باید برای برش عمودی دست‌کم ۲۴۰ در ۳۲۰ پیکسل جا داشته باشد.',
     dimensions: 'تصویر نباید از ۳۲ مگاپیکسل یا ۸۱۹۲ پیکسل در هر ضلع بیشتر باشد.',
     'invalid-image': 'این فایل تصویر معتبر نیست.',
-    'unsupported-format': 'یک تصویر ثابت جی‌پگ، پی‌ان‌جی یا وب‌پی انتخاب کنید.',
+    'unsupported-format': 'یک تصویر ثابت JPEG، PNG یا WebP انتخاب کنید.',
     'invalid-request': 'ذخیرهٔ عکس انجام نشد. دوباره تلاش کنید.',
     forbidden: 'اجازهٔ تغییر عکس پروفایل وجود ندارد.',
     unavailable: 'ذخیرهٔ تغییر تأیید نشد. دوباره تلاش کنید.',

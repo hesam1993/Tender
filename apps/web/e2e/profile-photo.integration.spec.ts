@@ -139,6 +139,15 @@ test('players preview both crops, retry failed replacements, and remove their pr
   };
   const save = editor.getByRole('button', { name: 'ذخیرهٔ عکس', exact: true });
   const persisted = page.getByRole('img', { name: 'عکس ذخیره‌شدهٔ پروفایل' });
+  await expect(editor.getByText('JPEG، PNG یا WebP ثابت، تا ۴ مگابایت.')).toBeVisible();
+  await file.setInputFiles({
+    name: 'unsupported.gif',
+    mimeType: 'image/gif',
+    buffer: Buffer.from('GIF'),
+  });
+  await expect(
+    editor.getByText('یک تصویر ثابت JPEG، PNG یا WebP انتخاب کنید.', { exact: true }),
+  ).toBeVisible();
   await file.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('fake') });
   await expect(editor.getByText('این فایل تصویر معتبر نیست.')).toBeVisible();
   await pick('red', true);
