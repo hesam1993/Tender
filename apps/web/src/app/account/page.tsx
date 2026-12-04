@@ -27,6 +27,11 @@ export default function AccountPage() {
   const [nameProfile, setNameProfile] = useState<{ sessionId: string; version: number } | null>(
     null,
   );
+  const [photoVersion, setPhotoVersion] = useState<{
+    sessionId: string;
+    from: number;
+    to: number;
+  } | null>(null);
   const [avatar, setAvatar] = useState<{ sessionId: string; url: string } | null>(null);
   const reportAvatar = useCallback((sessionId: string, url: string | null) => {
     setAvatar((previous) =>
@@ -181,6 +186,7 @@ export default function AccountPage() {
             sessionId={profileSessionId}
             visible={account !== null}
             avatarUrl={avatar?.sessionId === profileSessionId ? avatar.url : null}
+            photoVersion={photoVersion?.sessionId === profileSessionId ? photoVersion : null}
             onProfileVersion={(version) => setNameProfile({ sessionId: profileSessionId, version })}
             onSessionChanged={editorSessionChanged}
           />
@@ -189,6 +195,9 @@ export default function AccountPage() {
             visible={account !== null}
             nameVersion={nameProfile?.sessionId === profileSessionId ? nameProfile.version : null}
             onAvatar={reportAvatar}
+            onSavedVersion={(from, to) =>
+              setPhotoVersion({ sessionId: profileSessionId, from, to })
+            }
             onSessionChanged={editorSessionChanged}
           />
         </div>

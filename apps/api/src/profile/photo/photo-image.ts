@@ -44,7 +44,7 @@ export async function processProfilePhoto(bytes: Buffer, focal: PhotoFocalPoint)
   try {
     const meta = await sharp(bytes, { limitInputPixels: false }).metadata();
     if (meta.format !== format) throw new PhotoError('invalid-image');
-    if ((meta.pages ?? 1) !== 1) throw new PhotoError('unsupported-format');
+    if ((meta.pages ?? 1) !== 1 || meta.delay?.length) throw new PhotoError('unsupported-format');
     const { width, height } = meta.autoOrient;
     if (
       width > profilePhotoLimits.side ||

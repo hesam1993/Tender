@@ -18,3 +18,16 @@ CREATE INDEX "profile_photo_due" ON "profile_photo_asset" USING btree ("cleanup_
 CREATE INDEX "profile_photo_operation_expiry" ON "profile_photo_operation" USING btree ("expires_at");--> statement-breakpoint
 ALTER TABLE "player_profile" ADD CONSTRAINT "player_profile_photo_id_profile_photo_asset_id_fk" FOREIGN KEY ("photo_id") REFERENCES "public"."profile_photo_asset"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "player_profile" ADD CONSTRAINT "player_profile_photo_id_unique" UNIQUE("photo_id");
+--> statement-breakpoint
+CREATE FUNCTION retire_detached_profile_photo() RETURNS trigger
+LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
+BEGIN
+  UPDATE profile_photo_asset SET cleanup_at = clock_timestamp() WHERE id = OLD.photo_id;
+  RETURN OLD;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER retire_detached_profile_photo
+AFTER DELETE ON player_profile
+FOR EACH ROW WHEN (OLD.photo_id IS NOT NULL)
+EXECUTE FUNCTION retire_detached_profile_photo();

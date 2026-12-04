@@ -3,6 +3,7 @@ import {
   Body,
   Catch,
   Controller,
+  ConflictException,
   Delete,
   Get,
   ForbiddenException,
@@ -14,6 +15,7 @@ import {
   Req,
   Res,
   UploadedFile,
+  UnauthorizedException,
   UseFilters,
   UseGuards,
   UseInterceptors,
@@ -34,7 +36,7 @@ import {
   type ProfilePhotoError,
 } from '@tender/contracts';
 import { SessionUnauthorized } from '../../auth/session.service.js';
-import { ProfileSessionChanged } from '../profile.service.js';
+import { ProfileService, ProfileSessionChanged } from '../profile.service.js';
 import { PhotoError } from './photo-image.js';
 import { PhotoService } from './photo.service.js';
 
@@ -43,30 +45,67 @@ function noCache(res: Response) {
   res.setHeader('Vary', `Cookie, ${profileSessionHeader}`);
 }
 
-class PhotoUploadOriginGuard implements CanActivate {
-  canActivate(context: ExecutionContext) {
+function session(req: Request) {
+  return {
+    headers: new Headers({ cookie: req.headers.cookie ?? '' }),
+    expectedSessionId: req.get(profileSessionHeader),
+  };
+}
+
+function allowedOrigin(req: Request, type: string) {
+  return req.headers.origin === process.env.PUBLIC_APP_ORIGIN && req.is(type);
+}
+
+class PhotoUploadGuard implements CanActivate {
+  constructor(@Inject(ProfileService) private readonly profiles: ProfileService) {}
+
+  async canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest<Request>();
-    if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is('multipart/form-data'))
-      throw new ForbiddenException();
-    return true;
+    if (!allowedOrigin(req, 'multipart/form-data')) throw new ForbiddenException();
+    const actor = session(req);
+    try {
+      await this.profiles.withProfileSession(
+        actor.headers,
+        actor.expectedSessionId,
+        async () => true,
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof SessionUnauthorized) throw new UnauthorizedException();
+      if (error instanceof ProfileSessionChanged) throw new ConflictException();
+      throw error;
+    }
   }
 }
 
-@Catch(PayloadTooLargeException, BadRequestException, ForbiddenException)
+@Catch(
+  PayloadTooLargeException,
+  BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
+  ConflictException,
+)
 class PhotoMultipartErrors implements ExceptionFilter {
   catch(
-    error: PayloadTooLargeException | BadRequestException | ForbiddenException,
+    error:
+      | PayloadTooLargeException
+      | BadRequestException
+      | ForbiddenException
+      | UnauthorizedException
+      | ConflictException,
     host: ArgumentsHost,
   ) {
     const response = host.switchToHttp().getResponse<Response>();
     noCache(response);
     response.status(error.getStatus()).json({
       code:
-        error instanceof ForbiddenException
-          ? 'forbidden'
-          : error instanceof PayloadTooLargeException
-            ? 'too-large'
-            : 'invalid-request',
+        error instanceof UnauthorizedException || error instanceof ConflictException
+          ? 'session-changed'
+          : error instanceof ForbiddenException
+            ? 'forbidden'
+            : error instanceof PayloadTooLargeException
+              ? 'too-large'
+              : 'invalid-request',
     });
   }
 }
@@ -88,18 +127,6 @@ export class PhotoController {
   private readonly logger = new Logger(PhotoController.name);
   constructor(@Inject(PhotoService) private readonly photos: PhotoService) {}
 
-  private session(req: Request) {
-    return {
-      headers: new Headers({ cookie: req.headers.cookie ?? '' }),
-      expectedSessionId: req.get(profileSessionHeader),
-    };
-  }
-
-  private requireWriteOrigin(req: Request, type: string) {
-    if (req.headers.origin !== process.env.PUBLIC_APP_ORIGIN || !req.is(type))
-      throw new PhotoError('forbidden');
-  }
-
   private async respond(res: Response, run: () => Promise<unknown>) {
     noCache(res);
     try {
@@ -120,13 +147,13 @@ export class PhotoController {
 
   @Get()
   state(@Req() req: Request, @Res() res: Response) {
-    return this.respond(res, async () => res.json(await this.photos.state(this.session(req))));
+    return this.respond(res, async () => res.json(await this.photos.state(session(req))));
   }
 
   @Get('operations/:id')
   operation(@Req() req: Request, @Res() res: Response, @Param('id') id: string) {
     return this.respond(res, async () =>
-      res.json(await this.photos.operation(this.session(req), z.uuid().parse(id))),
+      res.json(await this.photos.operation(session(req), z.uuid().parse(id))),
     );
   }
 
@@ -139,7 +166,7 @@ export class PhotoController {
   ) {
     return this.respond(res, async () => {
       const bytes = await this.photos.image(
-        this.session(req),
+        session(req),
         z.uuid().parse(id),
         profilePhotoVariantSchema.parse(variant),
       );
@@ -151,7 +178,7 @@ export class PhotoController {
 
   @Put()
   @UseFilters(PhotoMultipartErrors)
-  @UseGuards(PhotoUploadOriginGuard)
+  @UseGuards(PhotoUploadGuard)
   @UseInterceptors(
     FileInterceptor('image', {
       limits: {
@@ -174,7 +201,7 @@ export class PhotoController {
       const operation = photoUploadSchema.parse(JSON.parse(fields.operation));
       if (!file) throw new PhotoError('invalid-image');
       if (file.buffer.length > profilePhotoLimits.bytes) throw new PhotoError('too-large');
-      const result = await this.photos.upload(this.session(req), {
+      const result = await this.photos.upload(session(req), {
         ...operation,
         bytes: file.buffer,
       });
@@ -185,8 +212,8 @@ export class PhotoController {
   @Delete()
   remove(@Req() req: Request, @Res() res: Response, @Body() input: unknown) {
     return this.respond(res, async () => {
-      this.requireWriteOrigin(req, 'application/json');
-      const result = await this.photos.remove(this.session(req), photoOperationSchema.parse(input));
+      if (!allowedOrigin(req, 'application/json')) throw new PhotoError('forbidden');
+      const result = await this.photos.remove(session(req), photoOperationSchema.parse(input));
       return res.status(result.status === 'profile-conflict' ? 409 : 200).json(result);
     });
   }

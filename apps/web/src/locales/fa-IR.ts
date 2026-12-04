@@ -120,6 +120,7 @@ export const messages = {
   accountVerified: 'ایمیل شما تأیید شده و حساب فعال است.',
   profilePhotoTitle: 'عکس پروفایل',
   profilePhotoChoose: 'انتخاب عکس',
+  profilePhotoCamera: 'گرفتن عکس',
   profilePhotoNameFirst: 'ابتدا نام نمایشی خود را ذخیره کنید.',
   profilePhotoHelp: 'جی‌پگ، پی‌ان‌جی یا وب‌پی ثابت، تا ۴ مگابایت.',
   profilePhotoAvatar: 'عکس ذخیره‌شدهٔ پروفایل',

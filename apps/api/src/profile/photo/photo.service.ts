@@ -2,7 +2,7 @@ import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from '@tender/database';
 import type { ProfilePhotoState, ProfilePhotoVariant } from '@tender/contracts';
-import { createProfilePhotoStorage } from '@tender/photo-storage';
+import type { ProfilePhotoStorage } from '@tender/photo-storage';
 import { ProfileService } from '../profile.service.js';
 import { PhotoError, processProfilePhoto } from './photo-image.js';
 
@@ -37,12 +37,16 @@ function knownOperation(op: OperationRow, current: ProfilePhotoState) {
 
 const conflict = (current: ProfilePhotoState) => ({ status: 'profile-conflict' as const, current });
 
+export const PROFILE_PHOTO_STORAGE = Symbol('profile-photo-storage');
+
 @Injectable()
 export class PhotoService implements OnModuleDestroy {
   private processing = 0;
-  private readonly storage = createProfilePhotoStorage(process.env);
 
-  constructor(@Inject(ProfileService) private readonly profiles: ProfileService) {}
+  constructor(
+    @Inject(ProfileService) private readonly profiles: ProfileService,
+    @Inject(PROFILE_PHOTO_STORAGE) private readonly storage: ProfilePhotoStorage | null,
+  ) {}
 
   onModuleDestroy() {
     this.storage?.close();
@@ -66,11 +70,21 @@ export class PhotoService implements OnModuleDestroy {
     return this.withSession(session, currentPhoto);
   }
 
-  image(session: Session, id: string, variant: ProfilePhotoVariant) {
-    return this.withSession(session, async (client, userId) => {
-      if ((await currentPhoto(client, userId)).photoId !== id) return null;
-      return this.objectStore().read(id, variant);
-    });
+  async image(session: Session, id: string, variant: ProfilePhotoVariant) {
+    const isCurrent = () =>
+      this.withSession(
+        session,
+        async (client, userId) => (await currentPhoto(client, userId)).photoId === id,
+      );
+    if (!(await isCurrent())) return null;
+    const bytes = await this.objectStore()
+      .read(id, variant)
+      .catch(async (error: unknown) => {
+        if (!(await isCurrent())) return null;
+        throw error;
+      });
+    // Storage I/O runs without holding auth locks. Recheck before releasing any bytes.
+    return bytes && (await isCurrent()) ? bytes : null;
   }
 
   operation(session: Session, operationId: string) {

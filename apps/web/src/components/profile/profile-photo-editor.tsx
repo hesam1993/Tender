@@ -29,6 +29,7 @@ type Props = {
   nameVersion: number | null;
   onAvatar: (sessionId: string, url: string | null) => void;
   onSessionChanged: () => void;
+  onSavedVersion: (from: number, to: number) => void;
 };
 
 const center: PhotoFocalPoint = { x: 0.5, y: 0.5 };
@@ -78,6 +79,7 @@ export function ProfilePhotoEditor({
   nameVersion,
   onAvatar,
   onSessionChanged,
+  onSavedVersion,
 }: Props) {
   const [current, setCurrent] = useState<ProfilePhotoState | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -87,12 +89,17 @@ export function ProfilePhotoEditor({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState<ProfilePhotoError | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [avatarReadyId, setAvatarReadyId] = useState<string | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [nativeCapture, setNativeCapture] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
   const selection = useRef<string | null>(null);
   const attempt = useRef<PhotoSubmission | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const focusFile = useRef(false);
+  const removalPrompt = useRef<HTMLParagraphElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
 
   function releaseSelection() {
     if (selection.current) URL.revokeObjectURL(selection.current);
@@ -111,6 +118,7 @@ export function ProfilePhotoEditor({
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
+    setNativeCapture('capture' in HTMLInputElement.prototype && navigator.maxTouchPoints > 0);
     window.addEventListener('pagehide', discard);
     return () => {
       controller.abort();
@@ -143,6 +151,7 @@ export function ProfilePhotoEditor({
     const controller = new AbortController();
     let avatarUrl: string | undefined;
     onAvatar(sessionId, null);
+    setAvatarReadyId(null);
     setAvatarFailed(false);
     if (photoId) {
       void readPhotoAvatar(sessionId, photoId, controller.signal).then(
@@ -150,6 +159,7 @@ export function ProfilePhotoEditor({
           if (controller.signal.aborted) return;
           avatarUrl = URL.createObjectURL(blob);
           onAvatar(sessionId, avatarUrl);
+          setAvatarReadyId(photoId);
         },
         (failure: unknown) => {
           if (controller.signal.aborted) return;
@@ -164,6 +174,15 @@ export function ProfilePhotoEditor({
       if (avatarUrl) URL.revokeObjectURL(avatarUrl);
     };
   }, [photoId, sessionId, refresh]);
+
+  useEffect(() => {
+    if (pending) return;
+    if (removeVersion !== null) removalPrompt.current?.focus();
+    else if (focusFile.current) {
+      focusFile.current = false;
+      fileInput.current?.focus();
+    }
+  }, [pending, removeVersion, draft]);
 
   async function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -206,17 +225,15 @@ export function ProfilePhotoEditor({
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted || !current || pending) return;
     const rebasing = notice === 'conflict';
-    const version = rebasing ? current.version : removing ? removeVersion : draft?.version;
+    if (removing && (!current.photoId || current.photoId !== avatarReadyId)) return;
+    const version = removing ? removeVersion : rebasing ? current.version : draft?.version;
     if (!version || (!removing && !draft)) return;
     const submission = attempt.current ?? {
       operationId: crypto.randomUUID(),
       version,
       ...(removing ? { remove: true as const } : { file: draft!.file, focal }),
     };
-    if (rebasing) {
-      if (removing) setRemoveVersion(version);
-      else if (draft) setDraft({ ...draft, version });
-    }
+    if (rebasing && !removing && draft) setDraft({ ...draft, version });
     attempt.current = submission;
     setError(null);
     setPending(true);
@@ -229,13 +246,22 @@ export function ProfilePhotoEditor({
         (result.status === 'unknown' && result.current.version !== submission.version)
       ) {
         attempt.current = null;
-        setNotice('conflict');
+        if (removing && !result.current.photoId) {
+          focusFile.current = true;
+          discard();
+          setNotice('removed');
+        } else {
+          if (removing) setRemoveVersion(result.current.version);
+          setNotice('conflict');
+        }
       } else if (result.status === 'unknown') {
         setNotice('unconfirmed');
       } else {
+        if (result.status === 'saved' && result.current.version === submission.version + 1)
+          onSavedVersion(submission.version, result.current.version);
+        focusFile.current = true;
         discard();
         setNotice(result.status === 'superseded' ? 'superseded' : removing ? 'removed' : 'saved');
-        fileInput.current?.focus();
       }
     }
     try {
@@ -319,6 +345,26 @@ export function ProfilePhotoEditor({
             onChange={(event) => void pick(event)}
           />
           <FieldDescription id="profile-photo-help">{messages.profilePhotoHelp}</FieldDescription>
+          {nativeCapture && (
+            <>
+              <input
+                ref={cameraInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                onChange={(event) => void pick(event)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending || confirmation}
+                onClick={() => cameraInput.current?.click()}
+              >
+                {messages.profilePhotoCamera}
+              </Button>
+            </>
+          )}
         </Field>
       )}
       {draft && (
@@ -375,16 +421,26 @@ export function ProfilePhotoEditor({
       )}
       {confirmation && (
         <>
-          <p role="status">{messages.profilePhotoRemoveWarning}</p>
+          <p ref={removalPrompt} tabIndex={-1} role="status">
+            {messages.profilePhotoRemoveWarning}
+          </p>
           <Button
             type="button"
             variant="destructive"
-            disabled={pending}
+            disabled={pending || !photoId || photoId !== avatarReadyId}
             onClick={() => void save(true)}
           >
             {messages.profilePhotoConfirmRemove}
           </Button>
-          <Button type="button" variant="outline" disabled={pending} onClick={discard}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              focusFile.current = true;
+              discard();
+            }}
+          >
             {messages.cancel}
           </Button>
         </>

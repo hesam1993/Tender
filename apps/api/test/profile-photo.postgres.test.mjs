@@ -25,7 +25,18 @@ test(
     const origin = 'https://tender.test';
     const upstream = new URL(process.env.TEST_S3_ENDPOINT);
     let failDiscoveryWrite = false;
-    const storeProxy = createServer((incoming, outgoing) => {
+    let delayAvatarRead;
+    const storeProxy = createServer(async (incoming, outgoing) => {
+      if (
+        delayAvatarRead &&
+        incoming.method === 'GET' &&
+        new URL(incoming.url, upstream).pathname.endsWith('/avatar.webp')
+      ) {
+        const { promise, release } = delayAvatarRead;
+        delayAvatarRead = undefined;
+        release();
+        await promise;
+      }
       if (
         failDiscoveryWrite &&
         incoming.method === 'PUT' &&
@@ -153,6 +164,13 @@ test(
     const blue = await image('blue');
     const green = await image('green');
     assert.equal((await read('', null)).status, 401);
+    const unauthenticated = await upload(
+      { Cookie: '', 'X-Tender-Session-Id': owner['X-Tender-Session-Id'] },
+      randomUUID(),
+      1,
+      Buffer.alloc(4_000_001),
+    );
+    assert.equal(unauthenticated.status, 401);
     assert.deepEqual(await (await read('', owner)).json(), { version: 0, photoId: null });
     assert.equal((await upload(owner, randomUUID(), 1, blue)).status, 409);
     assert.equal(
@@ -203,7 +221,18 @@ test(
     assert.equal(partial.status, 503);
     assert.deepEqual(await (await read('', owner)).json(), { version: 3, photoId: firstId });
     assert.equal((await read(`/${firstId}/avatar`, owner)).status, 200);
-    const replacement = await (await upload(owner, randomUUID(), 3, green)).json();
+    const continued = Promise.withResolvers();
+    const entered = Promise.withResolvers();
+    delayAvatarRead = { promise: continued.promise, release: entered.resolve };
+    const delayedRead = read(`/${firstId}/avatar`, owner);
+    let replacement;
+    try {
+      await entered.promise;
+      replacement = await (await upload(owner, randomUUID(), 3, green)).json();
+    } finally {
+      continued.resolve();
+    }
+    assert.equal((await delayedRead).status, 404);
     const secondId = replacement.current.photoId;
     ownedObjects.add(secondId);
     assert.equal(replacement.current.version, 4);
@@ -221,6 +250,10 @@ test(
       current: { version: 5, photoId: null },
     });
     assert.equal((await read(`/${secondId}/discovery`, owner)).status, 404);
+    const last = await (await upload(owner, randomUUID(), 5, blue)).json();
+    const lastId = last.current.photoId;
+    ownedObjects.add(lastId);
+    await db.pool.query('DELETE FROM auth_user WHERE id=$1', [owner.userId]);
 
     const orphan = randomUUID();
     ownedObjects.add(orphan);
@@ -232,6 +265,7 @@ test(
       );
     await sweepProfilePhotos(db, storage);
     await assert.rejects(has(firstId), (error) => error.$metadata?.httpStatusCode === 404);
+    await assert.rejects(has(lastId), (error) => error.$metadata?.httpStatusCode === 404);
     await assert.rejects(has(secondId), (error) => error.$metadata?.httpStatusCode === 404);
     assert.equal((await has(orphan)).$metadata.httpStatusCode, 200);
     await db.pool.query(

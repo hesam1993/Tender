@@ -28,6 +28,11 @@ services:
       - '127.0.0.1:8333:8333'
     volumes:
       - photo_data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
 volumes:
   photo_data:
   database_data:
