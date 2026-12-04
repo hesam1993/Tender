@@ -36,6 +36,8 @@ openssl rand -base64 32
 
 Set the result as `BETTER_AUTH_SECRET` in `apps/api/.env`. Keep actual environment files and credentials out of Git; only `.env.example` templates are committed.
 
+For profile photos, use the same local `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_BUCKET` in `infra/.env`, `apps/api/.env`, and `apps/worker/.env`. Replace the example secret when configuring the three files. The private development SeaweedFS service listens on loopback port 8333 and uses a persistent volume.
+
 The default browser address is `http://127.0.0.1:3000`. Keep `PUBLIC_APP_ORIGIN` in the API environment aligned with the address you open. The browser uses the frontend's same-origin `/api/v1` proxy; `API_INTERNAL_URL` points to the API on port 3001.
 
 After the one-time setup above, run the entire local application with one command:
@@ -44,9 +46,9 @@ After the one-time setup above, run the entire local application with one comman
 pnpm dev:all
 ```
 
-`dev:all` installs dependencies from the frozen lockfile, starts the development database and waits up to 60 seconds for its health check, applies committed migrations, then runs `pnpm dev` to build shared packages and launch the web app, API and worker. If installation, database readiness or migration fails, application startup stops with an error. Re-running the command reuses the database volume and migration ledger. It preserves your environment files; Docker must be running and the environment/secret setup above must already be complete.
+`dev:all` installs dependencies from the frozen lockfile, starts the development database and photo storage and waits up to 60 seconds for service readiness, applies committed migrations, then runs `pnpm dev` to build shared packages and launch the web app, API and worker. If installation, database readiness or migration fails, application startup stops with an error. Re-running the command reuses the database volume and migration ledger. It preserves your environment files; Docker must be running and the environment/secret setup above must already be complete.
 
-Press Ctrl+C to stop the development processes. The database stays available with its data preserved; use `pnpm infra:down` to stop it.
+Press Ctrl+C to stop the development processes. The database and photo storage retain their data. Use `pnpm infra:down` to stop the services.
 
 Open `http://127.0.0.1:3000`. The API liveness endpoint is `http://127.0.0.1:3001/api/v1/health/live`. Rebuild shared packages after changing their source.
 
@@ -71,7 +73,7 @@ pnpm db:generate               # Generate SQL for schema changes; review before 
 pnpm db:migrate                # Apply committed migrations
 ```
 
-Database-backed tests require `TEST_DATABASE_URL` pointing to a dedicated test database; without it those suites skip. The browser suite uses Chrome via Playwright and starts the frontend automatically. With `TEST_DATABASE_URL` set, it also starts its API fixture. Install Chrome before running it, and stop conflicting local servers when running integration tests.
+Database-backed tests require `TEST_DATABASE_URL` pointing to a dedicated test database; without it those suites skip. The browser suite uses Chrome via Playwright and starts the frontend automatically. With `TEST_DATABASE_URL` set, it also starts its API fixture. Install Chrome before running it, and stop conflicting local servers when running integration tests. To include the photo integration tests, also set `TEST_S3_ENDPOINT` to a disposable SeaweedFS S3 endpoint with the bucket `tender-profile-photos` and the synthetic credentials used by the PR workflow.
 
 If Turbopack cannot run in a restricted environment, build shared packages and use `pnpm --filter @tender/web build:webpack` for the frontend.
 
@@ -81,7 +83,7 @@ Generated application CSS and the font/license are committed. `pnpm theme:genera
 
 `.github/workflows/pr-validation.yml` validates every PR, including drafts and documentation changes, using GitHub-hosted Ubuntu runners, Node 24, pnpm 10.30.3 and the frozen lockfile. Three parallel jobs run static checks/build, backend tests, and desktop/mobile Chrome tests. Each job has a 30-minute timeout; new PR updates cancel superseded runs. Automatic test retries are disabled.
 
-Backend and browser jobs receive separate disposable PostgreSQL 17/PostGIS 3.5 services with synthetic credentials and data. `pnpm ci:database` checks connectivity, PostGIS and schema-creation permissions before tests; CI browser configuration also rejects a missing `TEST_DATABASE_URL`. Tests replay committed migrations inside isolated schemas. No production credentials are needed. Temporary hosted CI is an approved exception to application self-hosting.
+Backend and browser jobs each receive disposable PostgreSQL 17/PostGIS 3.5 and private SeaweedFS services with synthetic credentials and data. `pnpm ci:database` checks connectivity, PostGIS and schema-creation permissions before tests; CI browser configuration also rejects a missing `TEST_DATABASE_URL`. Tests replay committed migrations inside isolated schemas. No production credentials are needed. Temporary hosted CI is an approved exception to application self-hosting.
 
 Failed-browser diagnostics are uploaded for seven days from `apps/web/playwright-report` and `apps/web/test-results`. Reports may contain synthetic authentication links/session data; use test accounts only. Local runs retain list reporting and write screenshots/results under `apps/web/test-results`.
 

@@ -22,10 +22,14 @@ export function PlayerIdentityEditor({
   sessionId,
   visible,
   onSessionChanged,
+  onProfileVersion,
+  avatarUrl,
 }: {
   sessionId: string;
   visible: boolean;
   onSessionChanged: () => void;
+  onProfileVersion: (version: number) => void;
+  avatarUrl: string | null;
 }) {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [draft, setDraft] = useState('');
@@ -36,6 +40,7 @@ export function PlayerIdentityEditor({
 
   function accept(current: PlayerProfile, nextStatus: 'ready' | 'saved') {
     setProfile(current);
+    onProfileVersion(current.version);
     setDraft(current.displayName ?? '');
     setInvalid(false);
     setStatus(nextStatus);
@@ -121,13 +126,21 @@ export function PlayerIdentityEditor({
         {messages.playerIdentity}
       </h2>
       <div className="flex items-center gap-3">
-        <span
-          role="img"
-          aria-label={messages.profileAvatarPlaceholder}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-        >
-          <UserRound aria-hidden="true" className="size-6" />
-        </span>
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt={messages.profilePhotoAvatar}
+            className="size-12 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <span
+            role="img"
+            aria-label={messages.profileAvatarPlaceholder}
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+          >
+            <UserRound aria-hidden="true" className="size-6" />
+          </span>
+        )}
         {profile?.displayName && status !== 'conflict' ? (
           <bdi className="min-w-0 wrap-anywhere font-medium">{profile.displayName}</bdi>
         ) : null}

@@ -66,7 +66,7 @@ export class ProfileService {
     return data;
   }
 
-  private withProfileSession<T>(
+  withProfileSession<T>(
     headers: Headers,
     expectedSessionId: string | undefined,
     action: (client: PoolClient, userId: string) => Promise<T>,

@@ -6,6 +6,8 @@ import {
   uniqueIndex,
   index,
   integer,
+  primaryKey,
+  uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 const dates = () => ({
@@ -145,10 +147,47 @@ export const mailOutbox = pgTable('auth_mail_outbox', {
   ...dates(),
 });
 
+export const profilePhotoAsset = pgTable(
+  'profile_photo_asset',
+  {
+    id: uuid('id').primaryKey(),
+    cleanupAt: timestamp('cleanup_at', { withTimezone: true }).default(
+      sql`now() + interval '24 hours'`,
+    ),
+  },
+  (t) => [
+    index('profile_photo_due')
+      .on(t.cleanupAt)
+      .where(sql`${t.cleanupAt} is not null`),
+  ],
+);
+
+export const profilePhotoOperation = pgTable(
+  'profile_photo_operation',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    id: uuid('id').notNull(),
+    digest: text('digest').notNull(),
+    resultPhotoId: uuid('result_photo_id'),
+    expiresAt: timestamp('expires_at', { withTimezone: true })
+      .notNull()
+      .default(sql`now() + interval '24 hours'`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index('profile_photo_operation_expiry').on(t.expiresAt),
+  ],
+);
+
 export const playerProfile = pgTable('player_profile', {
   userId: text('user_id')
     .primaryKey()
     .references(() => user.id, { onDelete: 'cascade' }),
   displayName: text('display_name').notNull(),
+  photoId: uuid('photo_id')
+    .unique()
+    .references(() => profilePhotoAsset.id),
   version: integer('version').notNull().default(1),
 });
