@@ -131,7 +131,7 @@ export function ProfilePhotoEditor({
   }, []);
 
   useEffect(() => {
-    if (!visible || nameVersion === null) return;
+    if (!visible || !nameVersion) return;
     const controller = new AbortController();
     setLoadFailed(false);
     void readPhotoState(sessionId, controller.signal).then(

@@ -46,9 +46,18 @@ test('players preview both crops, retry failed replacements, and remove their pr
   await page.getByRole('button', { name: 'ورود', exact: true }).click();
   await expect(page).toHaveURL('/account');
   const editor = page.getByRole('region', { name: 'عکس پروفایل' });
+  let nameSaveStarted = false;
+  const prematurePhotoRequests: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/profile' && request.method() === 'PATCH') nameSaveStarted = true;
+    if (path === api && !nameSaveStarted) prematurePhotoRequests.push(request.method());
+  });
   await expect(editor.getByText('ابتدا نام نمایشی خود را ذخیره کنید.')).toBeVisible();
   await page.getByRole('textbox', { name: 'نام نمایشی', exact: true }).fill('Sara');
   await page.getByRole('button', { name: 'ذخیرهٔ نام', exact: true }).click();
+  await expect(editor.getByLabel('انتخاب عکس')).toBeEnabled();
+  expect(prematurePhotoRequests).toEqual([]);
   const file = editor.getByLabel('انتخاب عکس');
   if (test.info().project.name === 'desktop') {
     const openCamera = editor.getByRole('button', { name: 'باز کردن دوربین' });
