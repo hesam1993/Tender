@@ -27,28 +27,33 @@ test(
     let failDiscoveryWrite = false;
     let delayAvatarRead;
     const storeProxy = createServer(async (incoming, outgoing) => {
+      const path = incoming.url ?? '';
       if (
-        delayAvatarRead &&
-        incoming.method === 'GET' &&
-        new URL(incoming.url, upstream).pathname.endsWith('/avatar.webp')
+        !/^\/tender-profile-photos\/profile-photos\/[a-f0-9-]{36}\/(avatar|discovery)\.webp(?:\?x-id=[A-Za-z]+)?$/.test(
+          path,
+        )
       ) {
+        incoming.resume();
+        outgoing.writeHead(400).end();
+        return;
+      }
+      const pathname = path.split('?')[0];
+      if (delayAvatarRead && incoming.method === 'GET' && pathname.endsWith('/avatar.webp')) {
         const { promise, release } = delayAvatarRead;
         delayAvatarRead = undefined;
         release();
         await promise;
       }
-      if (
-        failDiscoveryWrite &&
-        incoming.method === 'PUT' &&
-        new URL(incoming.url, upstream).pathname.endsWith('/discovery.webp')
-      ) {
+      if (failDiscoveryWrite && incoming.method === 'PUT' && pathname.endsWith('/discovery.webp')) {
         incoming.resume();
         outgoing.writeHead(503).end();
         return;
       }
       const forwarded = request(
-        new URL(incoming.url, upstream),
         {
+          hostname: upstream.hostname,
+          port: upstream.port,
+          path,
           method: incoming.method,
           headers: incoming.headers,
         },
