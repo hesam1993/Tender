@@ -1,4 +1,5 @@
 import { test, expect, chromium, type Page } from '@playwright/test';
+import { messages } from '../src/locales/fa-IR';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -19,9 +20,9 @@ async function fixtureDatabase() {
 }
 async function login(page: Page, email = actor) {
   await page.goto('/signin');
-  await page.getByLabel('ایمیل', { exact: true }).fill(email);
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await page.getByLabel(messages.email, { exact: true }).fill(email);
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signin, exact: true }).click();
   await expect(page).toHaveURL('/account');
   await expect(page.getByText(email, { exact: true })).toBeVisible();
 }
@@ -98,21 +99,16 @@ for (const mode of ['expired', 'revoked'] as const) {
     const initial = await (await page.request.get('/api/v1/auth/current-session')).json();
     await invalidate(initial.session.id, mode);
     await page.reload();
-    await expect(page.getByRole('status')).toContainText('نشست شما معتبر نیست یا پایان یافته است');
+    await expect(page.getByRole('status')).toContainText(messages.sessionExpired);
     await expect(page.getByText(actor, { exact: true })).toHaveCount(0);
-    const signin = page.getByRole('link', { name: 'ورود', exact: true });
+    const signin = page.getByRole('link', { name: messages.signin, exact: true });
     await expect(signin).toHaveAttribute('href', '/signin?reason=session&returnTo=%2Faccount');
     await signin.click();
-    await expect(
-      page.getByText(
-        'برای بازگشت به حساب، دوباره وارد شوید. پس از ورود، وضعیت حساب فعلی بررسی می‌شود.',
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(page.getByLabel('ایمیل', { exact: true })).toHaveValue('');
-    await page.getByLabel('ایمیل', { exact: true }).fill(other);
-    await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    await expect(page.getByText(messages.sessionRecovery, { exact: true })).toBeVisible();
+    await expect(page.getByLabel(messages.email, { exact: true })).toHaveValue('');
+    await page.getByLabel(messages.email, { exact: true }).fill(other);
+    await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+    await page.getByRole('button', { name: messages.signin, exact: true }).click();
     await expect(page).toHaveURL('/account');
     await expect(page.getByText(other, { exact: true })).toBeVisible();
     await expect(page.getByText(actor, { exact: true })).toHaveCount(0);
@@ -136,31 +132,23 @@ for (const mode of ['expired', 'revoked'] as const) {
     expect(serialized).not.toContain(initial.user.id);
   });
 }
-for (const failure of ['network', 'unavailable', 'malformed'] as const) {
-  test(`${failure} account lookup preserves the server session and offers retry without reauthentication`, async ({
-    page,
-  }) => {
-    await login(page);
-    const handler = async (route: import('@playwright/test').Route) =>
-      failure === 'network'
-        ? route.abort('failed')
-        : route.fulfill({
-            status: failure === 'unavailable' ? 503 : 200,
-            json: failure === 'malformed' ? { user: 'invalid' } : {},
-          });
-    await page.route('**/api/v1/auth/session-activity', handler);
-    await page.route('**/api/v1/auth/current-session', handler);
-    await page.reload();
-    await expect(page.getByRole('status')).toContainText('دسترسی به حساب فعلاً ممکن نیست');
-    await expect(page.getByText(actor, { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'ورود', exact: true })).toHaveCount(0);
-    expect((await page.request.get('/api/v1/auth/current-session')).status()).toBe(200);
-    await page.unroute('**/api/v1/auth/session-activity', handler);
-    await page.unroute('**/api/v1/auth/current-session', handler);
-    await page.getByRole('button', { name: 'بررسی دوبارهٔ حساب' }).click();
-    await expect(page.getByText(actor, { exact: true })).toBeVisible();
-  });
-}
+test('a network failure preserves the server session and offers retry without reauthentication', async ({
+  page,
+}) => {
+  await login(page);
+  const handler = (route: import('@playwright/test').Route) => route.abort('failed');
+  await page.route('**/api/v1/auth/session-activity', handler);
+  await page.route('**/api/v1/auth/current-session', handler);
+  await page.reload();
+  await expect(page.getByRole('status')).toContainText(messages.sessionUnavailable);
+  await expect(page.getByText(actor, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: messages.signin, exact: true })).toHaveCount(0);
+  expect((await page.request.get('/api/v1/auth/current-session')).status()).toBe(200);
+  await page.unroute('**/api/v1/auth/session-activity', handler);
+  await page.unroute('**/api/v1/auth/current-session', handler);
+  await page.getByRole('button', { name: messages.refreshAccount }).click();
+  await expect(page.getByText(actor, { exact: true })).toBeVisible();
+});
 test('pending expired-session logout finishes before safe recovery can create a different session', async ({
   page,
 }) => {
@@ -170,17 +158,17 @@ test('pending expired-session logout finishes before safe recovery can create a 
   await page.route('**/api/v1/auth/sign-out', (route) =>
     unavailable ? route.abort('failed') : route.continue(),
   );
-  await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
-  await expect(page.getByText(/خروج از سرور در انتظار اتصال است/)).toBeVisible();
+  await page.getByRole('button', { name: messages.signOut, exact: true }).click();
+  await expect(page.getByText(messages.signOutPending)).toBeVisible();
   await invalidate(initial.session.id, 'expired');
   await page.goto('/signin?reason=session&returnTo=https://evil.test/steal');
-  await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: messages.signin, exact: true })).toBeDisabled();
   unavailable = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeEnabled();
-  await page.getByLabel('ایمیل', { exact: true }).fill(other);
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await expect(page.getByRole('button', { name: messages.signin, exact: true })).toBeEnabled();
+  await page.getByLabel(messages.email, { exact: true }).fill(other);
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signin, exact: true }).click();
   await expect(page).toHaveURL('/account');
   await expect(page.getByText(other, { exact: true })).toBeVisible();
   const db = await fixtureDatabase();

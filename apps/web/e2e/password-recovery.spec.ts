@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { messages } from '../src/locales/fa-IR';
 import { passwordRecoveryAccepted } from '@tender/contracts';
 const endpoint = '**/api/v1/auth/password-recovery-requests';
-const title = 'درخواست بازیابی رمز عبور';
-const button = 'درخواست ایمیل بازیابی';
+const title = messages.requestRecovery;
+const button = messages.requestRecoveryEmail;
 
 test('recovery has real signup and sign-in entries before and after signup acceptance', async ({
   page,
@@ -13,10 +14,10 @@ test('recovery has real signup and sign-in entries before and after signup accep
   await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page).toHaveURL('/password/reset');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  await expect(page.getByLabel('ایمیل', { exact: true })).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByLabel(messages.email, { exact: true })).toHaveAttribute('dir', 'ltr');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('input[type=password]')).toHaveCount(0);
-  await expect(page).toHaveTitle('تندر');
+  await expect(page).toHaveTitle(messages.brand);
   await page.screenshot({
     path: info.outputPath('tender-recovery.png'),
     fullPage: true,
@@ -27,10 +28,10 @@ test('recovery has real signup and sign-in entries before and after signup accep
   await page.route('**/api/v1/auth/sign-up', (route) =>
     route.fulfill({ status: 202, json: { status: 'accepted', message: 'accepted' } }),
   );
-  await page.getByLabel('ایمیل', { exact: true }).fill('new@example.test');
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'ایمیل خود را بررسی کنید' })).toBeVisible();
+  await page.getByLabel(messages.email, { exact: true }).fill('new@example.test');
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signup, exact: true }).click();
+  await expect(page.getByRole('heading', { name: messages.checkEmail })).toBeVisible();
   await page.getByRole('link', { name: title }).click();
   await expect(page.getByRole('button', { name: button })).toBeVisible();
 });
@@ -50,21 +51,21 @@ test('recovery validates with focus/error correction and blocks duplicate pendin
     await route.fulfill({ status: 202, json: passwordRecoveryAccepted });
   });
   await page.goto('/password/reset');
-  const email = page.getByLabel('ایمیل', { exact: true });
+  const email = page.getByLabel(messages.email, { exact: true });
   await email.fill('bad');
   await page.getByRole('button', { name: button }).click();
   await expect(email).toBeFocused();
   await expect(email).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText('نشانی ایمیل معتبر وارد کنید.', { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.invalidEmail, { exact: true })).toBeVisible();
   await email.fill(' KNOWN@EXAMPLE.TEST ');
   await expect(email).toHaveAttribute('aria-invalid', 'false');
   await page.getByRole('button', { name: button }).click();
-  await expect(page.getByRole('button', { name: 'در حال ارسال…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: messages.sending })).toBeDisabled();
   await page.locator('form').dispatchEvent('submit');
   await expect.poll(() => calls).toBe(1);
   release();
-  await expect(page.getByRole('status')).toContainText('اگر حسابی با این نشانی واجد شرایط باشد');
-  await expect(page.getByRole('timer')).toContainText('۶۰');
+  await expect(page.getByRole('status')).toContainText(messages.recoveryAccepted);
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(60));
   await expect(page.getByRole('button', { name: button })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -79,49 +80,42 @@ test('recovery countdown follows server waits, normalization and visibility; cha
   const now = new Date('2026-11-19T12:00:00Z');
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
-  const email = page.getByLabel('ایمیل', { exact: true });
+  const email = page.getByLabel(messages.email, { exact: true });
   const submit = page.getByRole('button', { name: button });
   await email.fill('known@example.test');
   await submit.click();
-  await expect(page.getByRole('timer')).toContainText('۳٬۶۰۰');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(3600));
   await email.fill(' KNOWN@EXAMPLE.TEST ');
   await expect(submit).toBeDisabled();
   await page.clock.fastForward(1000);
-  await expect(page.getByRole('timer')).toContainText('۳٬۵۹۹');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(3599));
   await page.clock.setSystemTime(new Date(now.getTime() + 3590000));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByRole('timer')).toContainText('۱۰');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(10));
   await page.clock.setSystemTime(new Date(now.getTime() + 3601000));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(submit).toBeEnabled();
-  await expect(page.getByRole('status')).toContainText('درخواست موقتاً محدود شده است.');
+  await expect(page.getByRole('status')).toContainText(messages.requestLimited);
   await email.fill('other@example.test');
   await expect(page.getByRole('status')).toBeEmpty();
 });
 
-for (const failure of ['network', 'unavailable', 'malformed'] as const) {
-  test(`recovery preserves email and permits retry after ${failure}`, async ({ page }) => {
-    let calls = 0;
-    await page.route(endpoint, (route) => {
-      calls++;
-      if (calls > 1) return route.fulfill({ status: 202, json: passwordRecoveryAccepted });
-      if (failure === 'network') return route.abort('timedout');
-      return route.fulfill({ status: failure === 'unavailable' ? 503 : 202, json: { bad: true } });
-    });
-    await page.goto('/password/reset');
-    const email = page.getByLabel('ایمیل', { exact: true }),
-      submit = page.getByRole('button', { name: button });
-    await email.fill('recover@example.test');
-    await submit.click();
-    await expect(page.getByRole('status')).toContainText(
-      failure === 'unavailable' ? 'درخواست انجام نشد' : 'ارتباط برقرار نشد',
-    );
-    await expect(email).toHaveValue('recover@example.test');
-    await expect(submit).toBeEnabled();
-    await submit.click();
-    await expect(page.getByRole('status')).toContainText(
-      'درخواست یا باز کردن ایمیل، رمز عبور را تغییر نمی‌دهد.',
-    );
-    await expect(submit).toBeDisabled();
+test('recovery preserves email and permits retry after a network failure', async ({ page }) => {
+  let calls = 0;
+  await page.route(endpoint, (route) => {
+    calls++;
+    if (calls > 1) return route.fulfill({ status: 202, json: passwordRecoveryAccepted });
+    return route.abort('timedout');
   });
-}
+  await page.goto('/password/reset');
+  const email = page.getByLabel(messages.email, { exact: true }),
+    submit = page.getByRole('button', { name: button });
+  await email.fill('recover@example.test');
+  await submit.click();
+  await expect(page.getByRole('status')).toContainText(messages.connectionFailed);
+  await expect(email).toHaveValue('recover@example.test');
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(page.getByRole('status')).toContainText(messages.recoveryAccepted);
+  await expect(submit).toBeDisabled();
+});

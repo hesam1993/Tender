@@ -3,7 +3,8 @@ import { messages } from '@/locales/fa-IR';
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { emailVerificationResultSchema, emailVerificationTokenSchema } from '@tender/contracts';
+import { emailVerificationTokenSchema } from '@tender/contracts';
+import { verifyEmail } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { VerificationMailHelp } from '@/components/auth/verification-mail-help';
 
@@ -36,19 +37,9 @@ export default function VerifyEmailPage() {
     busy.current = true;
     setState('pending');
     try {
-      const response = await fetch('/api/v1/auth/verify-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: token.data }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(20000),
-      });
-      if (!response.ok) throw new Error('Verification request unavailable');
-      const result = emailVerificationResultSchema.safeParse(await response.json());
-      if (!result.success) throw new Error('Invalid verification response');
-      finish(result.data.verified ? 'verified' : 'invalid');
-    } catch {
-      setState('unavailable');
+      const result = await verifyEmail(token.data);
+      if (result === 'unavailable') setState('unavailable');
+      else finish(result);
     } finally {
       busy.current = false;
     }
