@@ -190,6 +190,20 @@ export const catalogCity = pgTable('catalog_city', {
   retiredAt: timestamp('retired_at', { withTimezone: true }),
 });
 
+export const catalogNeighborhood = pgTable(
+  'catalog_neighborhood',
+  {
+    id: text('id').primaryKey(),
+    cityId: text('city_id')
+      .notNull()
+      .references(() => catalogCity.id, { onDelete: 'restrict' }),
+    label: text('label').notNull(),
+    searchKey: text('search_key').notNull(),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+  },
+  (t) => [index('catalog_neighborhood_city_id_id').on(t.cityId, t.id)],
+);
+
 export const playerProfile = pgTable(
   'player_profile',
   {
