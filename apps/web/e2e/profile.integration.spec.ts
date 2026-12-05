@@ -1,18 +1,19 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
 
-const origin = 'http://127.0.0.1:3000';
+import { messages } from '../src/locales/fa-IR';
 const profilePath = '/api/v1/profile';
 
-test('verified players can save a name, resolve stale edits, and recover interrupted saves', async ({
-  page,
-}) => {
+test.beforeEach(() => {
+  test.skip(!process.env.TEST_DATABASE_URL, 'Requires isolated real API fixture');
+});
+
+async function signInNewPlayer(page: Page, origin: string | undefined) {
   const databaseUrl = process.env.TEST_DATABASE_URL;
   const schemaFile = process.env.TENDER_E2E_SCHEMA_FILE;
-  test.skip(!databaseUrl, 'Requires isolated real API fixture');
-  if (!databaseUrl || !schemaFile) throw new Error('Isolated database required');
+  if (!databaseUrl || !schemaFile || !origin) throw new Error('Isolated database required');
   const { schema } = JSON.parse(await readFile(schemaFile, 'utf8'));
   if (!/^signin_e2e_[a-f0-9]{32}$/.test(schema)) throw new Error('Unsafe schema');
   const url = new URL(databaseUrl);
@@ -39,15 +40,22 @@ test('verified players can save a name, resolve stale edits, and recover interru
   }
 
   await page.goto('/signin');
-  await page.getByLabel('ایمیل', { exact: true }).fill(email);
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await page.getByLabel(messages.email, { exact: true }).fill(email);
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signin, exact: true }).click();
   await expect(page).toHaveURL('/account');
-  const editor = page.getByRole('region', { name: 'هویت بازیکن' });
-  const input = editor.getByRole('textbox', { name: 'نام نمایشی', exact: true });
-  const save = editor.getByRole('button', { name: 'ذخیرهٔ نام' });
-  const saved = editor.getByText('نام نمایشی ذخیره شد.', { exact: true });
-  await expect(editor.getByRole('img', { name: 'نمایهٔ پیش‌فرض' })).toBeVisible();
+}
+
+test('verified players can save a name, resolve stale edits, and recover interrupted saves', async ({
+  page,
+  baseURL,
+}) => {
+  await signInNewPlayer(page, baseURL);
+  const editor = page.getByRole('region', { name: messages.playerIdentity });
+  const input = editor.getByRole('textbox', { name: messages.displayName, exact: true });
+  const save = editor.getByRole('button', { name: messages.profileSave });
+  const saved = editor.getByText(messages.profileSaved, { exact: true });
+  await expect(editor.getByRole('img', { name: messages.profileAvatarPlaceholder })).toBeVisible();
   await input.fill('۱۲۳');
   await save.click();
   await expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -61,7 +69,7 @@ test('verified players can save a name, resolve stale edits, and recover interru
   const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
   const otherSave = async (version: number, displayName: string) => {
     const response = await page.request.patch(profilePath, {
-      headers: { Origin: origin, 'X-Tender-Session-Id': session.id },
+      headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
       data: { version, displayName },
     });
     expect(response.status()).toBe(200);
@@ -77,10 +85,10 @@ test('verified players can save a name, resolve stale edits, and recover interru
   await expect(input).toHaveValue('Sara');
 
   await otherSave(2, 'سارا احمدی');
-  const replace = editor.getByRole('button', { name: 'ذخیرهٔ نام واردشده' });
+  const replace = editor.getByRole('button', { name: messages.profileSaveDraft });
   await replace.click();
   await expect(editor.getByText('سارا احمدی', { exact: true })).toBeVisible();
-  await editor.getByRole('button', { name: 'استفاده از نام ذخیره‌شده' }).click();
+  await editor.getByRole('button', { name: messages.profileUseSaved }).click();
   await expect(input).toHaveValue('سارا احمدی');
   await expect(input).toBeFocused();
 
@@ -99,7 +107,7 @@ test('verified players can save a name, resolve stale edits, and recover interru
   await input.fill('Sara-2');
   await page.route('**/api/v1/profile', (route) => route.abort());
   await save.click();
-  await expect(editor.getByText('ذخیره شدن نام تأیید نشد. نام واردشده حفظ شده است.')).toBeVisible();
+  await expect(editor.getByText(messages.profileSaveUnconfirmed)).toBeVisible();
   await expect(input).toHaveValue('Sara-2');
   await page.unrouteAll();
   await save.click();
@@ -109,11 +117,11 @@ test('verified players can save a name, resolve stale edits, and recover interru
 
   await page.route('**/api/v1/profile', (route) => route.abort(), { times: 1 });
   await save.click();
-  await expect(editor.getByText('ذخیره شدن نام تأیید نشد. نام واردشده حفظ شده است.')).toBeVisible();
+  await expect(editor.getByText(messages.profileSaveUnconfirmed)).toBeVisible();
   await expect(saved).toHaveCount(0);
 
   const context = await page.request.post('/api/v1/auth/sign-out-context', {
-    headers: { Origin: origin },
+    headers: { Origin: baseURL ?? '' },
     data: {},
   });
   expect(context.status()).toBe(200);
@@ -135,4 +143,84 @@ test('verified players can save a name, resolve stale edits, and recover interru
   await save.click();
   await expect(editor).toHaveCount(0);
   expect(writesWhileLocked).toBe(0);
+});
+
+test('playing level keeps the draft on save failure and conflict and discards it on cancel or reload', async ({
+  page,
+  baseURL,
+}) => {
+  await signInNewPlayer(page, baseURL);
+  const editor = page.getByRole('region', { name: messages.profilePlayingLevel });
+  const edit = editor.getByRole('button', { name: messages.profilePlayingLevelEdit });
+  const save = editor.getByRole('button', { name: messages.profilePlayingLevelSave });
+  const level = editor.getByLabel(messages.profilePlayingLevel, { exact: true });
+  const saved = editor.getByRole('status').filter({ hasText: messages.profilePlayingLevelSaved });
+  const path = '/api/v1/profile/playing-level';
+
+  await edit.click();
+  await expect(level).toBeFocused();
+  await expect(level).toHaveValue('');
+  await expect(save).toBeDisabled();
+  await expect(level.getByRole('option')).toHaveText([
+    messages.profilePlayingLevelChoose,
+    ...Object.values(messages.profilePlayingLevelOptions),
+  ]);
+  await level.selectOption('advanced');
+  const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+  const headers = { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id };
+  const displayName = 'Sara';
+  const concurrentName = await page.request.patch(profilePath, {
+    headers,
+    data: { version: 0, displayName },
+  });
+  expect(concurrentName.status()).toBe(200);
+  await save.click();
+  const conflict = editor.getByRole('alert');
+  await expect(conflict).toContainText(messages.profilePlayingLevelConflict);
+  await expect(conflict).toContainText(messages.profilePlayingLevelUnset);
+  await expect(conflict.getByText(displayName, { exact: true })).toBeVisible();
+  await expect(level).toHaveValue('advanced');
+  await expect(save).toBeFocused();
+  await save.click();
+  await expect(saved).toBeVisible();
+  await expect(edit).toBeFocused();
+  await page.reload();
+  await expect(
+    editor.getByText(messages.profilePlayingLevelOptions.advanced, { exact: true }),
+  ).toBeVisible();
+
+  await edit.click();
+  await level.selectOption('beginner');
+  await editor.getByRole('button', { name: messages.cancel }).click();
+  await edit.click();
+  await expect(level).toHaveValue('advanced');
+  await level.selectOption('beginner');
+  await page.reload();
+  await edit.click();
+  await expect(level).toHaveValue('advanced');
+
+  await level.selectOption('beginner');
+  await page.route(`**${path}`, (route) => route.abort(), { times: 1 });
+  await save.click();
+  await expect(editor.getByRole('alert')).toHaveText(messages.profilePlayingLevelSaveFailed);
+  await expect(level).toHaveValue('beginner');
+  await expect(save).toBeFocused();
+
+  const concurrent = await page.request.patch(path, {
+    headers,
+    data: { version: 2, playingLevel: 'intermediate' },
+  });
+  expect(concurrent.status()).toBe(200);
+  await save.click();
+  await expect(editor.getByRole('alert')).toContainText(messages.profilePlayingLevelConflict);
+  await expect(
+    editor.locator('p').filter({ hasText: messages.profilePlayingLevelOptions.intermediate }),
+  ).toBeVisible();
+  await expect(level).toHaveValue('beginner');
+  await save.click();
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await expect(
+    editor.getByText(messages.profilePlayingLevelOptions.beginner, { exact: true }),
+  ).toBeVisible();
 });

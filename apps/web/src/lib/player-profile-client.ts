@@ -5,11 +5,13 @@ import {
   type LocationChoice,
   type PlayerProfile,
   type ProfileLocationUpdate,
+  type ProfilePlayingLevelUpdate,
 } from '@tender/contracts';
 
 import { SignOutBlocked, signOutCoordinator } from './sign-out-coordinator';
 
-type ProfileUpdate = { displayName: string; version: number } | ProfileLocationUpdate;
+type ProfileUpdate =
+  { displayName: string; version: number } | ProfileLocationUpdate | ProfilePlayingLevelUpdate;
 type ProfileResult =
   | { status: 'current' | 'profile-conflict'; profile: PlayerProfile }
   | {
@@ -42,7 +44,12 @@ async function sendProfileRequest(
   const headers = new Headers({ [profileSessionHeader]: sessionId });
   if (update) headers.set('Content-Type', 'application/json');
   try {
-    const path = update && 'cityId' in update ? '/api/v1/profile/location' : '/api/v1/profile';
+    const path =
+      update && 'cityId' in update
+        ? '/api/v1/profile/location'
+        : update && 'playingLevel' in update
+          ? '/api/v1/profile/playing-level'
+          : '/api/v1/profile';
     const response = await fetch(path, {
       headers,
       cache: 'no-store',

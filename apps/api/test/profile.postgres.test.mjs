@@ -92,6 +92,12 @@ test(
         headers: { ...headers(player), Origin: requestOrigin, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+    const saveLevel = (player, body, requestOrigin = origin) =>
+      fetch(base + '/profile/playing-level', {
+        method: 'PATCH',
+        headers: { ...headers(player), Origin: requestOrigin, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
     const options = (player, cityId) =>
       fetch(base + '/profile/location/options' + (cityId ? '?cityId=' + cityId : ''), {
         headers: headers(player),
@@ -146,6 +152,68 @@ test(
     assert.equal((await save(first, { version: 1, displayName: 'Name' })).status, 409);
     assert.equal((await save(second, { version: 0, displayName: 'Sara' })).status, 200);
     assert.equal((await (await read(first)).json()).displayName, 'Sara');
+    await t.test(
+      'a verified player can save and change a level independently with the shared profile version',
+      async () => {
+        const player = await actor();
+        const blank = await (await read(player)).json();
+        assert.equal(blank.playingLevel, undefined);
+        assert.ok(blank.missingFields.includes('playingLevel'));
+        const level = { version: 0, playingLevel: 'advanced' };
+        assert.equal((await saveLevel({}, level)).status, 401);
+        assert.equal((await saveLevel(player, level, 'https://other.test')).status, 403);
+        assert.equal((await saveLevel({ ...player, sessionId: 'stale' }, level)).status, 409);
+        for (const invalid of ['professional', null, ['beginner', 'advanced']]) {
+          assert.equal((await saveLevel(player, { ...level, playingLevel: invalid })).status, 400);
+        }
+        assert.equal((await saveLevel(player, { ...level, displayName: 'Injected' })).status, 400);
+        assert.deepEqual(await (await read(player)).json(), blank);
+
+        const firstSave = await saveLevel(player, level);
+        assert.equal(firstSave.status, 200);
+        const saved = await firstSave.json();
+        assert.equal(saved.displayName, null);
+        assert.equal(saved.location, undefined);
+        assert.equal(saved.version, 1);
+        assert.equal(saved.playingLevel, 'advanced');
+        assert.ok(!saved.missingFields.includes('playingLevel'));
+        assert.equal(saved.complete, false);
+        assert.deepEqual(await (await read(player)).json(), saved);
+        assert.equal((await (await read(second)).json()).playingLevel, undefined);
+
+        const location = await saveLocation(player, {
+          version: 1,
+          cityId: 'city-a',
+          neighborhoodId: 'area-a',
+        });
+        assert.equal(location.status, 200);
+        assert.equal((await location.json()).playingLevel, 'advanced');
+        assert.equal((await save(player, { version: 2, displayName: 'Sara' })).status, 200);
+        const latest = await (await read(player)).json();
+        const conflict = await saveLevel(player, { version: 1, playingLevel: 'beginner' });
+        assert.equal(conflict.status, 409);
+        assert.deepEqual(await conflict.json(), { status: 'profile-conflict', profile: latest });
+        assert.deepEqual(await (await read(player)).json(), latest);
+
+        const outcomes = await Promise.all([
+          saveLevel(player, { version: latest.version, playingLevel: 'intermediate' }),
+          saveLevel(player, { version: latest.version, playingLevel: 'beginner' }),
+        ]);
+        assert.deepEqual(outcomes.map(({ status }) => status).sort(), [200, 409]);
+        const winner = await outcomes.find(({ status }) => status === 200).json();
+        assert.equal(winner.version, latest.version + 1);
+        assert.ok(['intermediate', 'beginner'].includes(winner.playingLevel));
+        assert.equal(winner.displayName, latest.displayName);
+        assert.deepEqual(winner.location, latest.location);
+        assert.deepEqual(await (await read(player)).json(), winner);
+        assert.equal(
+          (await saveLevel(player, { version: winner.version, playingLevel: null })).status,
+          400,
+        );
+        assert.deepEqual(await (await read(player)).json(), winner);
+      },
+    );
+
     await t.test(
       'a verified player saves their catalog location independently of their name',
       async () => {

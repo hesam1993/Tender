@@ -1,0 +1,2 @@
+ALTER TABLE "player_profile" ADD COLUMN "playing_level" text;--> statement-breakpoint
+ALTER TABLE "player_profile" ADD CONSTRAINT "player_profile_playing_level" CHECK ("player_profile"."playing_level" IN ('beginner', 'intermediate', 'advanced'));

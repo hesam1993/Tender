@@ -211,6 +211,7 @@ export const playerProfile = pgTable(
       .primaryKey()
       .references(() => user.id, { onDelete: 'cascade' }),
     displayName: text('display_name'),
+    playingLevel: text('playing_level'),
     cityId: text('city_id'),
     cityLabel: text('city_label'),
     neighborhoodId: text('neighborhood_id'),
@@ -221,6 +222,10 @@ export const playerProfile = pgTable(
     version: integer('version').notNull().default(1),
   },
   (t) => [
+    check(
+      'player_profile_playing_level',
+      sql`${t.playingLevel} IN ('beginner', 'intermediate', 'advanced')`,
+    ),
     check(
       'player_profile_location_labels',
       sql`(${t.cityId} IS NULL) = (${t.cityLabel} IS NULL) AND

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { displayNameSchema, profileLocationUpdateSchema } from '@tender/contracts';
+import {
+  displayNameSchema,
+  profileLocationUpdateSchema,
+  profilePlayingLevelUpdateSchema,
+} from '@tender/contracts';
 
 test('display names preserve Persian half-spaces and count normalized visible characters', () => {
   assert.equal(displayNameSchema.parse('  علی‌رضا  '), 'علی‌رضا');
@@ -25,6 +29,23 @@ test('display names preserve Persian half-spaces and count normalized visible ch
     'علی🎾',
   ]) {
     assert.equal(displayNameSchema.safeParse(invalid).success, false, JSON.stringify(invalid));
+  }
+});
+
+test('playing-level writes require one recognized level and a valid profile version', () => {
+  for (const playingLevel of ['beginner', 'intermediate', 'advanced']) {
+    const update = { playingLevel, version: 0 };
+    assert.deepEqual(profilePlayingLevelUpdateSchema.parse(update), update);
+  }
+  for (const update of [
+    { version: 0 },
+    { playingLevel: null, version: 1 },
+    { playingLevel: 'professional', version: 1 },
+    { playingLevel: 'beginner', version: -1 },
+    { playingLevel: 'beginner', version: 2147483648 },
+    { playingLevel: 'beginner', version: 1, displayName: 'Sara' },
+  ]) {
+    assert.equal(profilePlayingLevelUpdateSchema.safeParse(update).success, false);
   }
 });
 
