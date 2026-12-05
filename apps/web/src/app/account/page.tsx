@@ -20,6 +20,7 @@ import {
 import { ProfilePhotoEditor } from '@/components/profile/profile-photo-editor';
 import { PlayerIdentityEditor } from '@/components/profile/player-identity-editor';
 import { ProfileLocationEditor } from '@/components/profile/profile-location-editor';
+import { ProfilePlayingLevelEditor } from '@/components/profile/profile-playing-level-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 
 export default function AccountPage() {
@@ -155,6 +156,11 @@ export default function AccountPage() {
     );
   }
 
+  function reportFieldSave(sessionId: string, next: PlayerProfile, from: number) {
+    reportProfile(sessionId, next);
+    setRelatedVersion({ sessionId, from, to: next.version });
+  }
+
   return (
     <main
       className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12"
@@ -224,10 +230,14 @@ export default function AccountPage() {
                 profile={profile}
                 onSessionChanged={editorSessionChanged}
                 onProfileObserved={(next) => reportProfile(profileSessionId, next)}
-                onSaved={(next, from) => {
-                  reportProfile(profileSessionId, next);
-                  setRelatedVersion({ sessionId: profileSessionId, from, to: next.version });
-                }}
+                onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
+              />
+              <ProfilePlayingLevelEditor
+                sessionId={profileSessionId}
+                profile={profile}
+                onSessionChanged={editorSessionChanged}
+                onProfileObserved={(next) => reportProfile(profileSessionId, next)}
+                onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
               />
             </div>
           ) : null}
