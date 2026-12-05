@@ -1,5 +1,4 @@
 import {
-  currentAccountSchema,
   sessionInventorySchema,
   sessionRevocationResultSchema,
   type SessionRevocation,
@@ -9,6 +8,7 @@ import {
   type SignOutContext,
 } from '@tender/contracts';
 import type { z } from 'zod';
+import { postAuth, readAccount } from './auth-client';
 import { browserSignOutStore, persistEmergencySignOut } from './sign-out-store';
 import { announceSessionChange } from './session-lifecycle';
 import {
@@ -19,15 +19,6 @@ import {
 export { SessionManagementSessionChanged } from './sign-out-machine';
 export { SignOutBlocked } from './sign-out-machine';
 export const signOutStateEvent = 'tender:sign-out-state';
-async function post(path: string, body: unknown, signal?: AbortSignal, awaitSettlement = false) {
-  return fetch(`/api/v1/auth/${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    cache: 'no-store',
-    signal: signal ?? (awaitSettlement ? null : AbortSignal.timeout(20000)),
-  });
-}
 export const signOutCoordinator = createSignOutCoordinator({
   store: browserSignOutStore,
   exclusive: async (action) => {
@@ -35,7 +26,7 @@ export const signOutCoordinator = createSignOutCoordinator({
     return navigator.locks.request('tender-auth-transition-v1', action);
   },
   send: async (intent) => {
-    const response = await post('sign-out', intent);
+    const response = await postAuth('sign-out', intent);
     if (!response.ok) throw new Error('Logout unavailable');
     return response.json();
   },
@@ -53,13 +44,9 @@ async function readCurrentAccount(
   activity: boolean,
   signal: AbortSignal,
 ): Promise<{ account: CurrentAccount; context: SignOutContext } | null> {
-  const response = activity
-    ? await post('session-activity', {}, signal)
-    : await fetch('/api/v1/auth/current-session', { cache: 'no-store', signal });
-  if (response.status === 401) return null;
-  if (!response.ok) throw new Error('Account unavailable');
-  const account = currentAccountSchema.parse(await response.json());
-  const setup = await post('sign-out-context', {}, signal);
+  const account = await readAccount(activity, signal);
+  if (!account) return null;
+  const setup = await postAuth('sign-out-context', {}, signal);
   if (setup.status === 401) return null;
   if (!setup.ok) throw new Error('Logout setup unavailable');
   const context = signOutContextSchema.parse(await setup.json());
@@ -78,7 +65,7 @@ export async function changeCurrentPassword(
     () => readCurrentAccount(false, AbortSignal.timeout(20000)),
     () => {
       onSend();
-      return post('password-changes', data, undefined, true);
+      return postAuth('password-changes', data, undefined, true);
     },
   );
 }
@@ -115,7 +102,7 @@ export async function revokeManagedSessions(target: SessionRevocation, context: 
       () => readCurrentAccount(false, AbortSignal.timeout(20000)),
       async () => {
         sent = true;
-        const response = await post('session-revocations', target, undefined, true);
+        const response = await postAuth('session-revocations', target, undefined, true);
         if (response.status === 401 || response.status === 409)
           throw new SessionManagementSessionChanged('Session changed');
         if (!response.ok) throw new Error('Session revocation unavailable');

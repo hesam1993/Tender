@@ -35,7 +35,11 @@ Before proposing, reviewing or merging dependency updates, promoting code to mai
 
 ## Application validation preference
 
-The user permits automated E2E tests and considers them sufficient for browser-flow validation. Do not test the app directly through manual or ad hoc browser interaction, computer use, or standalone live-browser scripts. Use the committed automated E2E suite for UI behavior, with unit/integration tests and type/lint/build checks for other validation. Do not run design-preview tests.
+Use Playwright E2E coverage only when a real browser or the assembled application is necessary to detect a regression. Browser execution is expensive, and each viewport adds another run. Before adding an E2E case, identify the behavior that requires a browser and check existing coverage.
+
+- Test deterministic rules, response parsing, and state transitions with unit tests. Use API or component integration tests for database, service, and rendered UI behavior that can be verified at those boundaries.
+- Keep representative browser coverage for critical journeys and browser-specific behavior such as cookies, multi-tab coordination, focus, camera, or responsive interactions. Add device variants only when the device changes what the test verifies.
+- When consolidating browser tests, verify each distinct outcome at the appropriate layer before removing a duplicate. Run the committed Playwright tests for browser validation. Do not use manual or ad hoc browser runs or design-preview tests.
 
 ## Development authentication mail
 

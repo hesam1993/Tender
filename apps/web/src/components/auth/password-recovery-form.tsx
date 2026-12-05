@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel, FieldGroup, FieldError } from '@/components/ui/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { authEmailAcceptedSchema, authEmailSchema } from '@tender/contracts';
+import { authEmailSchema } from '@tender/contracts';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
+import { requestPasswordRecovery } from '@/lib/auth-client';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { RetryCountdown } from '@/components/auth/retry-countdown';
 export function PasswordRecoveryForm() {
@@ -36,25 +37,22 @@ export function PasswordRecoveryForm() {
     setEmailError('');
     setMessage('');
     try {
-      const response = await fetch('/api/v1/auth/password-recovery-requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input.data),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(20000),
-      });
-      if (response.ok) {
-        const result = authEmailAcceptedSchema.safeParse(await response.json().catch(() => null));
-        if (!result.success) throw new Error('Invalid recovery response');
-        retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result.data.retryAfter));
-        setMessage(messages.recoveryAccepted);
-      } else if (response.status === 429) {
-        const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
-        retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
-        setMessage(messages.requestLimited);
-      } else setMessage(messages.recoveryFailed);
-    } catch {
-      setMessage(messages.connectionFailed);
+      const result = await requestPasswordRecovery(input.data);
+      switch (result.status) {
+        case 'accepted':
+        case 'rate-limited':
+          retry.start(retryAfterSeconds(result.retryAfterHeader, result.retryAfter));
+          setMessage(
+            result.status === 'accepted' ? messages.recoveryAccepted : messages.requestLimited,
+          );
+          break;
+        case 'failed':
+          setMessage(messages.recoveryFailed);
+          break;
+        case 'connection-failed':
+          setMessage(messages.connectionFailed);
+          break;
+      }
     } finally {
       busy.current = false;
       setPending(false);
