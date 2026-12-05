@@ -12,7 +12,7 @@ export async function createApplication(
   lifecycle: { shutdownHooks?: boolean; locationCatalog?: ProfileLocationCatalog } = {},
 ) {
   const app = await NestFactory.create<NestExpressApplication>(
-    AppModule.withLocationCatalog(lifecycle.locationCatalog ?? null),
+    AppModule.withLocationCatalog(lifecycle.locationCatalog),
     options,
   );
   const trustedProxies =

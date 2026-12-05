@@ -7,7 +7,7 @@ import type { ProfileLocationCatalog } from './profile/profile-location-catalog.
 
 @Module({ imports: [AuthModule, CatalogModule], controllers: [HealthController] })
 export class AppModule {
-  static withLocationCatalog(locationCatalog: ProfileLocationCatalog | null): DynamicModule {
+  static withLocationCatalog(locationCatalog?: ProfileLocationCatalog): DynamicModule {
     return { module: AppModule, imports: [ProfileModule.withLocationCatalog(locationCatalog)] };
   }
 }

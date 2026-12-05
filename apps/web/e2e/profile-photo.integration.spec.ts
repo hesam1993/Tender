@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
 import { messages } from '../src/locales/fa-IR';
 
-const origin = 'http://127.0.0.1:3000';
 const api = '/api/v1/profile/photo';
 
 test.use({
@@ -13,6 +12,7 @@ test.use({
 
 test('players preview both crops, retry failed replacements, and remove their profile photo', async ({
   page,
+  baseURL,
 }) => {
   const databaseUrl = process.env.TEST_DATABASE_URL;
   const schemaFile = process.env.TENDER_E2E_SCHEMA_FILE;
@@ -20,7 +20,7 @@ test('players preview both crops, retry failed replacements, and remove their pr
     !databaseUrl || !process.env.TEST_S3_ENDPOINT,
     'Requires isolated PostgreSQL and SeaweedFS',
   );
-  if (!databaseUrl || !schemaFile) throw new Error('Isolated database required');
+  if (!databaseUrl || !schemaFile || !baseURL) throw new Error('Isolated database required');
   const { schema } = JSON.parse(await readFile(schemaFile, 'utf8'));
   if (!/^signin_e2e_[a-f0-9]{32}$/.test(schema)) throw new Error('Unsafe schema');
   const url = new URL(databaseUrl);
@@ -28,7 +28,7 @@ test('players preview both crops, retry failed replacements, and remove their pr
   const db = createDatabase(url.toString());
   const email = `photo-browser-${randomUUID()}@example.test`;
   const post = (path: string, data: unknown) =>
-    page.request.post(`/api/v1/auth/${path}`, { headers: { Origin: origin }, data });
+    page.request.post(`/api/v1/auth/${path}`, { headers: { Origin: baseURL }, data });
   try {
     await db.pool.query('TRUNCATE auth_signin_attempt,auth_signin_cooldown,auth_email_request');
     expect((await post('sign-up', { email, password: 'Abcdef1!' })).status()).toBe(202);
@@ -175,7 +175,12 @@ test('players preview both crops, retry failed replacements, and remove their pr
   await expect(persisted).toBeVisible();
   const location = page.getByRole('region', { name: messages.profileLocationTitle });
   await location.getByRole('button', { name: messages.profileLocationEdit }).click();
-  await location.getByLabel(messages.profileLocationCity, { exact: true }).selectOption('city-b');
+  await location
+    .getByLabel(messages.profileLocationCity, { exact: true })
+    .selectOption('ir-tehran');
+  await location
+    .getByLabel(messages.profileLocationNeighborhood, { exact: true })
+    .selectOption('ir-tehran-r8321845');
   await location.getByRole('button', { name: messages.profileLocationSave }).click();
   await expect(location.getByText(messages.profileLocationSaved)).toBeVisible();
   await page.getByRole('textbox', { name: messages.displayName, exact: true }).fill('Sara Court');
@@ -186,7 +191,7 @@ test('players preview both crops, retry failed replacements, and remove their pr
 
   await pick('green');
   const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
-  const profileHeaders = { Origin: origin, 'X-Tender-Session-Id': session.id };
+  const profileHeaders = { Origin: baseURL, 'X-Tender-Session-Id': session.id };
   const { version } = await (
     await page.request.get('/api/v1/profile', { headers: profileHeaders })
   ).json();
