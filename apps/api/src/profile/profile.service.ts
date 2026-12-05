@@ -43,7 +43,7 @@ export class ProfileService {
   constructor(
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(PROFILE_LOCATION_CATALOG)
-    private readonly locationCatalog: ProfileLocationCatalog | null,
+    private readonly locationCatalog: ProfileLocationCatalog,
   ) {}
 
   async read(headers: Headers, expectedSessionId?: string) {
@@ -89,14 +89,13 @@ export class ProfileService {
     cityId: string | undefined,
   ) {
     const { data } = await this.withProfileSession(headers, expectedSessionId, async (client) => {
-      const catalog = this.requireCatalog();
       if (cityId === undefined) {
-        const cities = await catalog.listCities(client);
+        const cities = await this.locationCatalog.listCities(client);
         return {
           options: cities.filter(({ active }) => active).map(({ id, label }) => ({ id, label })),
         };
       }
-      const city = await catalog.readCity(client, cityId);
+      const city = await this.locationCatalog.readCity(client, cityId);
       if (!city?.active) throw new ProfileLocationError('invalid-location');
       return {
         options: city.neighborhoods
@@ -129,7 +128,7 @@ export class ProfileService {
     ) {
       throw new ProfileLocationError('location-confirmation-required');
     }
-    const city = await this.requireCatalog().readCity(client, update.cityId);
+    const city = await this.locationCatalog.readCity(client, update.cityId);
     if (!city?.active) throw new ProfileLocationError('invalid-location');
     const activeNeighborhoods = city.neighborhoods.filter(({ active }) => active);
     const neighborhood = activeNeighborhoods.find(({ id }) => id === update.neighborhoodId);
@@ -168,11 +167,6 @@ export class ProfileService {
     return { status: 'saved' as const, profile: this.profileResult(saved, location) };
   }
 
-  private requireCatalog() {
-    if (!this.locationCatalog) throw new ProfileLocationError('unavailable');
-    return this.locationCatalog;
-  }
-
   private async versionConflict(client: PoolClient, row: ProfileRow | undefined) {
     return {
       status: 'profile-conflict' as const,
@@ -190,7 +184,6 @@ export class ProfileService {
           : null,
       status: 'catalog-unavailable',
     };
-    if (!this.locationCatalog) return this.profileResult(row, saved);
     // A catalog read can fail inside PostgreSQL without invalidating the profile write.
     await client.query('SAVEPOINT profile_location_status');
     try {

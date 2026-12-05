@@ -122,6 +122,7 @@ export const messages = {
   profileLocationSeparator: '، ',
   profileLocationEdit: 'ویرایش محدودهٔ بازی',
   profileLocationHelp: 'شهر و محله‌ای را انتخاب کنید که ترجیح می‌دهید آنجا بازی کنید.',
+  profileLocationAttribution: '© مشارکت‌کنندگان OpenStreetMap',
   profileLocationCity: 'شهر',
   profileLocationNeighborhood: 'محله',
   profileLocationChooseCity: 'شهر را انتخاب کنید',

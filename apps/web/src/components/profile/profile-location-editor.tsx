@@ -93,6 +93,13 @@ export function ProfileLocationEditor({
         </Button>
       )}
       {saved ? <p role="status">{messages.profileLocationSaved}</p> : null}
+      {editing || location ? (
+        <p className="text-sm text-muted-foreground">
+          <a href="https://www.openstreetmap.org/copyright" className="underline">
+            {messages.profileLocationAttribution}
+          </a>
+        </p>
+      ) : null}
     </section>
   );
 }

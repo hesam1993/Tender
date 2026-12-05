@@ -13,6 +13,8 @@ import { DATABASE } from '../database.module.js';
 
 type CoverageFacts = { neighborhoodsReviewed: boolean; hasActiveNeighborhoods: boolean };
 type NeighborhoodPageRow = CoverageFacts & { options: CatalogCityChoice[] };
+type InventoryChoice = CatalogCityChoice & { active: boolean };
+type InventoryCity = InventoryChoice & Pick<CoverageFacts, 'neighborhoodsReviewed'>;
 type SelectionRow = CoverageFacts & {
   cityLabel: string;
   neighborhoodId: string | null;
@@ -39,6 +41,32 @@ const cityCoverage = `city.neighborhoods_reviewed AS "neighborhoodsReviewed",
 @Injectable()
 export class NeighborhoodCatalogService {
   constructor(@Inject(DATABASE) private readonly database: ReturnType<typeof createDatabase>) {}
+
+  async readCityInventory(cityId: string, transaction: PoolClient) {
+    const city = await this.lockCityInventory(cityId, transaction);
+    if (!city) return null;
+    if (!city.active || !city.neighborhoodsReviewed) return { ...city, neighborhoods: [] };
+    const { rows: neighborhoods } = await transaction.query<InventoryChoice>(
+      `SELECT id, label, retired_at IS NULL AS active
+       FROM catalog_neighborhood WHERE city_id = $1 ORDER BY id COLLATE "C"`,
+      [cityId],
+    );
+    return { ...city, neighborhoods };
+  }
+
+  private async lockCityInventory(cityId: string, transaction: PoolClient) {
+    // Inventory writers acquire the parent city's exclusive lock before editing neighborhoods.
+    // Readers retain a shared lock until the caller's profile transaction completes.
+    const {
+      rows: [city],
+    } = await transaction.query<InventoryCity>(
+      `SELECT id, label, retired_at IS NULL AS active,
+         neighborhoods_reviewed AS "neighborhoodsReviewed"
+       FROM catalog_city WHERE id = $1 FOR SHARE`,
+      [cityId],
+    );
+    return city;
+  }
 
   async list(
     cityId: string,
@@ -98,11 +126,7 @@ export class NeighborhoodCatalogService {
     transaction?: PoolClient,
   ): Promise<LocationSelection> {
     const db = transaction ?? this.database.pool;
-    if (transaction) {
-      // Import and retirement actions must acquire the parent city's exclusive row lock
-      // before changing its inventory. The consumer keeps this shared lock through its save.
-      await transaction.query('SELECT id FROM catalog_city WHERE id = $1 FOR SHARE', [cityId]);
-    }
+    if (transaction) await this.lockCityInventory(cityId, transaction);
     const {
       rows: [result],
     } = await db.query<SelectionRow>(
