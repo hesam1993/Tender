@@ -166,6 +166,21 @@ test('playing level keeps the draft on save failure and conflict and discards it
     ...Object.values(messages.profilePlayingLevelOptions),
   ]);
   await level.selectOption('advanced');
+  const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+  const headers = { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id };
+  const displayName = 'Sara';
+  const concurrentName = await page.request.patch(profilePath, {
+    headers,
+    data: { version: 0, displayName },
+  });
+  expect(concurrentName.status()).toBe(200);
+  await save.click();
+  const conflict = editor.getByRole('alert');
+  await expect(conflict).toContainText(messages.profilePlayingLevelConflict);
+  await expect(conflict).toContainText(messages.profilePlayingLevelUnset);
+  await expect(conflict.getByText(displayName, { exact: true })).toBeVisible();
+  await expect(level).toHaveValue('advanced');
+  await expect(save).toBeFocused();
   await save.click();
   await expect(saved).toBeVisible();
   await expect(edit).toBeFocused();
@@ -189,15 +204,15 @@ test('playing level keeps the draft on save failure and conflict and discards it
   await save.click();
   await expect(editor.getByRole('alert')).toHaveText(messages.profilePlayingLevelSaveFailed);
   await expect(level).toHaveValue('beginner');
+  await expect(save).toBeFocused();
 
-  const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
   const concurrent = await page.request.patch(path, {
-    headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
-    data: { version: 1, playingLevel: 'intermediate' },
+    headers,
+    data: { version: 2, playingLevel: 'intermediate' },
   });
   expect(concurrent.status()).toBe(200);
   await save.click();
-  await expect(editor.getByRole('alert')).toHaveText(messages.profilePlayingLevelConflict);
+  await expect(editor.getByRole('alert')).toContainText(messages.profilePlayingLevelConflict);
   await expect(
     editor.locator('p').filter({ hasText: messages.profilePlayingLevelOptions.intermediate }),
   ).toBeVisible();

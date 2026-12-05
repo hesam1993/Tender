@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { playingLevelSchema, type PlayerProfile, type PlayingLevel } from '@tender/contracts';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
+import { NativeSelect } from '@/components/ui/native-select';
 import { requestPlayerProfile } from '@/lib/player-profile-client';
 import { messages } from '@/locales/fa-IR';
 
@@ -25,6 +26,7 @@ export function ProfilePlayingLevelEditor({
   const [saving, setSaving] = useState(false);
   const request = useRef<AbortController | null>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
   const restoreFocus = useRef(false);
   const editing = draft !== null;
@@ -37,6 +39,9 @@ export function ProfilePlayingLevelEditor({
       editButton.current?.focus();
     }
   }, [editing]);
+  useLayoutEffect(() => {
+    if (!saving && (feedback === 'conflict' || feedback === 'failed')) saveButton.current?.focus();
+  }, [feedback, saving]);
 
   function close() {
     restoreFocus.current = true;
@@ -84,10 +89,9 @@ export function ProfilePlayingLevelEditor({
         <form className="flex flex-col gap-3" aria-busy={saving} onSubmit={submit}>
           <Field>
             <FieldLabel htmlFor="profile-playing-level">{messages.profilePlayingLevel}</FieldLabel>
-            <select
+            <NativeSelect
               id="profile-playing-level"
               ref={select}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
               value={draft.level}
               disabled={saving}
               onChange={(event) => {
@@ -103,15 +107,24 @@ export function ProfilePlayingLevelEditor({
                   {messages.profilePlayingLevelOptions[level]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           {feedback === 'conflict' ? (
-            <p role="alert">{messages.profilePlayingLevelConflict}</p>
+            <div role="alert">
+              <p>{messages.profilePlayingLevelConflict}</p>
+              {profile.playingLevel === undefined ? (
+                <p>{messages.profilePlayingLevelUnset}</p>
+              ) : null}
+              <p>
+                {messages.profileSavedName}{' '}
+                <bdi>{profile.displayName ?? messages.profileNoName}</bdi>
+              </p>
+            </div>
           ) : null}
           {feedback === 'failed' ? (
             <p role="alert">{messages.profilePlayingLevelSaveFailed}</p>
           ) : null}
-          <Button type="submit" disabled={!draft.level || saving}>
+          <Button ref={saveButton} type="submit" disabled={!draft.level || saving}>
             {messages.profilePlayingLevelSave}
           </Button>
           <Button

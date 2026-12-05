@@ -224,7 +224,7 @@ export default function AccountPage() {
             onSessionChanged={editorSessionChanged}
           />
           {profile ? (
-            <div hidden={!account}>
+            <div hidden={!account} className="space-y-6">
               <ProfileLocationEditor
                 sessionId={profileSessionId}
                 profile={profile}
