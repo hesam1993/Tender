@@ -14,6 +14,8 @@
   --border: #dce3dd;
   --input: #65736b;
   --ring: #235b43;
+  --court: #235b43;
+  --court-line: #bdd4be;
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --destructive-surface: #fef3f2;
@@ -37,6 +39,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-court: var(--court);
+  --color-court-line: var(--court-line);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-surface: var(--destructive-surface);
@@ -45,6 +49,12 @@
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --font-sans: var(--font-vazirmatn), Tahoma, sans-serif;
+  --text-welcome-mobile: 2.25rem;
+  --text-welcome-mobile--line-height: 2.5rem;
+  --text-welcome-mobile--font-weight: 600;
+  --text-welcome-desktop: 4rem;
+  --text-welcome-desktop--line-height: 4.375rem;
+  --text-welcome-desktop--font-weight: 600;
   --radius-lg: 0.5rem;
   --radius-md: 0.375rem;
   --radius-sm: 0.25rem;

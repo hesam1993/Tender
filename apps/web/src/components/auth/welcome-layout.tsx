@@ -32,7 +32,7 @@ export function WelcomeLayout({
 
       <main className="grid gap-8 pt-6 pb-12 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:pt-12">
         <div className="flex min-w-0 flex-col gap-3">
-          <h1 className="text-4xl/10 font-semibold text-balance lg:text-[4rem]/[4.375rem]">
+          <h1 className="text-welcome-mobile lg:text-welcome-desktop text-balance">
             {messages.welcomeTitle}
           </h1>
           <p className="text-muted-foreground">{messages.welcomeTagline}</p>
@@ -43,15 +43,15 @@ export function WelcomeLayout({
           viewBox="0 0 342 146"
           className="block h-auto w-full rounded-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-16 lg:self-start"
         >
-          <rect width="342" height="146" fill="#235B43" />
+          <rect width="342" height="146" className="fill-court" />
           <path
             d="M24 18h294v110H24z M63 18v110 M279 18v110 M24 47h294 M24 99h294 M171 47v52"
             fill="none"
-            stroke="#BDD4BE"
+            className="stroke-court-line"
             strokeWidth="1.5"
           />
-          <path d="M12 74h318" fill="none" stroke="#FFFFFF" strokeWidth="2" />
-          <circle cx="263" cy="111" r="13" fill="#D7F56A" />
+          <path d="M12 74h318" fill="none" className="stroke-background" strokeWidth="2" />
+          <circle cx="263" cy="111" r="13" className="fill-primary" />
         </svg>
         <div className="min-w-0 lg:col-start-1">{children}</div>
       </main>

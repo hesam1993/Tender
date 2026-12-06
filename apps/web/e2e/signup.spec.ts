@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { authAccepted } from '@tender/contracts';
 import { messages } from '../src/locales/fa-IR';
 const guidance =
@@ -14,6 +14,24 @@ test('welcome and signup share the RTL public layout and working entry actions',
   const court = page.locator('[data-slot="tennis-court"]');
   const welcomeAction = page.getByRole('link', { name: messages.signup, exact: true });
 
+  async function expectCourtPlacement(control: Locator) {
+    await expect(court).toBeVisible();
+    await expect(court).toHaveAttribute('aria-hidden', 'true');
+    await expect(heading).toHaveCSS('font-size', desktop ? '64px' : '36px');
+    await expect(heading).toHaveCSS('line-height', desktop ? '70px' : '40px');
+    await expect(heading).toHaveCSS('font-weight', '600');
+    const headlineBox = (await heading.boundingBox())!;
+    const courtBox = (await court.boundingBox())!;
+    const controlBox = (await control.boundingBox())!;
+    if (desktop) {
+      expect(courtBox.x + courtBox.width).toBeLessThanOrEqual(headlineBox.x);
+      expect(courtBox.x + courtBox.width).toBeLessThanOrEqual(controlBox.x);
+    } else {
+      expect(headlineBox.y + headlineBox.height).toBeLessThan(courtBox.y);
+      expect(courtBox.y + courtBox.height).toBeLessThan(controlBox.y);
+    }
+  }
+
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fa-IR');
@@ -21,14 +39,13 @@ test('welcome and signup share the RTL public layout and working entry actions',
   await expect(header.getByRole('link', { name: messages.signin })).toBeVisible();
   await expect(page.getByText(messages.accountAccessGuidance, { exact: true })).toBeVisible();
   await expect(page.getByText(messages.welcomeTagline, { exact: true })).toBeVisible();
-  await expect(heading).toHaveCSS('font-size', desktop ? '64px' : '36px');
-  await expect(court).toBeVisible();
   await expect(page.getByRole('link', { name: messages.requestRecovery })).toHaveAttribute(
     'href',
     '/password/reset',
   );
   await expect(page.getByRole('textbox', { name: messages.email })).toHaveCount(0);
   await expect(welcomeAction).toBeVisible();
+  await expectCourtPlacement(welcomeAction);
   await page.screenshot({ path: info.outputPath('tender-welcome.png'), fullPage: true });
   await welcomeAction.click();
   await expect(page).toHaveURL('/signup');
@@ -52,21 +69,7 @@ test('welcome and signup share the RTL public layout and working entry actions',
     'href',
     '/verification-request',
   );
-  await expect(court).toBeVisible();
-  await expect(court).toHaveAttribute('aria-hidden', 'true');
-  await expect(heading).toHaveCSS('font-size', desktop ? '64px' : '36px');
-  await expect(heading).toHaveCSS('line-height', desktop ? '70px' : '40px');
-  await expect(heading).toHaveCSS('font-weight', '600');
-  const headlineBox = (await heading.boundingBox())!;
-  const courtBox = (await court.boundingBox())!;
-  const emailBox = (await email.boundingBox())!;
-  if (desktop) {
-    expect(courtBox.x + courtBox.width).toBeLessThanOrEqual(headlineBox.x);
-    expect(courtBox.x + courtBox.width).toBeLessThanOrEqual(emailBox.x);
-  } else {
-    expect(headlineBox.y + headlineBox.height).toBeLessThan(courtBox.y);
-    expect(courtBox.y + courtBox.height).toBeLessThan(emailBox.y);
-  }
+  await expectCourtPlacement(email);
   await page.screenshot({ path: info.outputPath('tender-signup-layout.png'), fullPage: true });
   await header.getByRole('link', { name: messages.brand }).click();
   await expect(page).toHaveURL('/');

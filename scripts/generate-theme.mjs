@@ -17,6 +17,8 @@ const semantic = {
   border: c.border,
   input: c.muted,
   ring: c.court,
+  court: c.court,
+  'court-line': c.line,
   destructive: c.destructive ?? '#B42318',
   'destructive-foreground': c['destructive-foreground'] ?? '#FFFFFF',
   'destructive-surface': c['destructive-surface'] ?? '#FEF3F2',
@@ -25,6 +27,15 @@ const semantic = {
   card: c.background,
   'card-foreground': c.foreground,
 };
+const welcomeTypography = Object.entries({
+  'welcome-mobile': tokens.typography['mobile-heading'],
+  'welcome-desktop': tokens.typography['desktop-heading'],
+})
+  .map(
+    ([name, { size, lineHeight, weight }]) =>
+      `  --text-${name}: ${size / 16}rem;\n  --text-${name}--line-height: ${lineHeight / 16}rem;\n  --text-${name}--font-weight: ${weight};`,
+  )
+  .join('\n');
 const css = `/* Generated from designs/system/tokens.json. */
 @import "tailwindcss";
 :root {
@@ -38,6 +49,7 @@ ${Object.keys(semantic)
   .map((key) => `  --color-${key}: var(--${key});`)
   .join('\n')}
   --font-sans: var(--font-vazirmatn), Tahoma, sans-serif;
+${welcomeTypography}
   --radius-lg: 0.5rem;
   --radius-md: 0.375rem;
   --radius-sm: 0.25rem;
