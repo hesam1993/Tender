@@ -38,6 +38,14 @@ export const profileUpdateSchema = z.strictObject({
   displayName: displayNameSchema,
 });
 
+export const playingLevelSchema = z.enum(['beginner', 'intermediate', 'advanced']);
+export type PlayingLevel = z.infer<typeof playingLevelSchema>;
+
+export const profilePlayingLevelUpdateSchema = profileUpdateSchema
+  .pick({ version: true })
+  .extend({ playingLevel: playingLevelSchema });
+export type ProfilePlayingLevelUpdate = z.infer<typeof profilePlayingLevelUpdateSchema>;
+
 export const profileFieldSchema = z.enum([
   'displayName',
   'city',
@@ -53,6 +61,7 @@ export const playerProfileSchema = z.object({
   version: z.int().nonnegative(),
   displayName: z.string().nullable(),
   location: savedProfileLocationSchema.optional(),
+  playingLevel: playingLevelSchema.optional(),
   complete: z.boolean(),
   missingFields: z.array(z.string()),
 });

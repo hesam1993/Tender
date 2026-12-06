@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
+import { NativeSelect } from '@/components/ui/native-select';
 import { requestLocationOptions, requestPlayerProfile } from '@/lib/player-profile-client';
 import { messages } from '@/locales/fa-IR';
 import type { PlayerProfile, SavedProfileLocation } from '@tender/contracts';
@@ -13,9 +14,6 @@ type EditorProps = {
   onProfileObserved: (profile: PlayerProfile) => void;
   onSessionChanged: () => void;
 };
-
-const selectClass =
-  'h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50';
 
 function SavedLocation({ location }: { location: SavedProfileLocation }) {
   return (
@@ -247,9 +245,8 @@ function LocationForm({
     >
       <Field>
         <FieldLabel htmlFor="profile-location-city">{messages.profileLocationCity}</FieldLabel>
-        <select
+        <NativeSelect
           id="profile-location-city"
-          className={selectClass}
           disabled={cities.result?.status !== 'ready' || saving || confirming}
           value={city}
           onChange={(event) => {
@@ -267,15 +264,14 @@ function LocationForm({
                 </option>
               ))
             : null}
-        </select>
+        </NativeSelect>
       </Field>
       <Field>
         <FieldLabel htmlFor="profile-location-neighborhood">
           {messages.profileLocationNeighborhood}
         </FieldLabel>
-        <select
+        <NativeSelect
           id="profile-location-neighborhood"
-          className={selectClass}
           disabled={!options?.length || saving || confirming}
           value={area}
           onChange={(event) => {
@@ -290,7 +286,7 @@ function LocationForm({
               {label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </Field>
       {loading ? <p role="status">{messages.profileLocationLoading}</p> : null}
       {cities.result?.status === 'ready' && cities.result.options.length === 0 ? (

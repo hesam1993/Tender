@@ -1,8 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   profileLocationUpdateSchema,
+  profilePlayingLevelUpdateSchema,
   profileUpdateSchema,
   type PlayerProfile,
+  type PlayingLevel,
   type ProfileLocationUpdate,
   type SavedProfileLocation,
 } from '@tender/contracts';
@@ -17,6 +19,7 @@ import {
 
 type ProfileRow = {
   display_name: string | null;
+  playing_level: PlayingLevel | null;
   version: number;
   city_id: string | null;
   city_label: string | null;
@@ -24,7 +27,7 @@ type ProfileRow = {
   neighborhood_label: string | null;
 };
 const profileColumns =
-  'display_name, version, city_id, city_label, neighborhood_id, neighborhood_label';
+  'display_name, playing_level, version, city_id, city_label, neighborhood_id, neighborhood_label';
 
 export class ProfileSessionChanged extends Error {}
 
@@ -61,26 +64,48 @@ export class ProfileService {
       expectedSessionId,
       async (client, userId) => {
         const { displayName, version } = profileUpdateSchema.parse(input);
-        const {
-          rows: [saved],
-        } =
-          version === 0
-            ? await client.query<ProfileRow>(
-                `INSERT INTO player_profile (user_id, display_name) VALUES ($1, $2)
-                 ON CONFLICT (user_id) DO NOTHING RETURNING ${profileColumns}`,
-                [userId, displayName],
-              )
-            : await client.query<ProfileRow>(
-                `UPDATE player_profile SET display_name = $2, version = version + 1
-                 WHERE user_id = $1 AND version = $3 RETURNING ${profileColumns}`,
-                [userId, displayName, version],
-              );
-        if (saved)
-          return { status: 'saved' as const, profile: await this.describeProfile(client, saved) };
-        return this.versionConflict(client, await readProfile(client, userId));
+        return this.saveField(client, userId, 'display_name', displayName, version);
       },
     );
     return data;
+  }
+
+  async updatePlayingLevel(
+    headers: Headers,
+    expectedSessionId: string | undefined,
+    input: unknown,
+  ) {
+    const { data } = await this.withProfileSession(headers, expectedSessionId, (client, userId) => {
+      const { playingLevel, version } = profilePlayingLevelUpdateSchema.parse(input);
+      return this.saveField(client, userId, 'playing_level', playingLevel, version);
+    });
+    return data;
+  }
+
+  private async saveField(
+    client: PoolClient,
+    userId: string,
+    column: 'display_name' | 'playing_level',
+    value: string,
+    version: number,
+  ) {
+    const {
+      rows: [saved],
+    } =
+      version === 0
+        ? await client.query<ProfileRow>(
+            `INSERT INTO player_profile (user_id, ${column}) VALUES ($1, $2)
+             ON CONFLICT (user_id) DO NOTHING RETURNING ${profileColumns}`,
+            [userId, value],
+          )
+        : await client.query<ProfileRow>(
+            `UPDATE player_profile SET ${column} = $2, version = version + 1
+             WHERE user_id = $1 AND version = $3 RETURNING ${profileColumns}`,
+            [userId, value, version],
+          );
+    if (saved)
+      return { status: 'saved' as const, profile: await this.describeProfile(client, saved) };
+    return this.versionConflict(client, await readProfile(client, userId));
   }
 
   async locationChoices(
@@ -217,6 +242,7 @@ export class ProfileService {
       displayName,
       version: row?.version ?? 0,
       ...(location ? { location } : {}),
+      ...(row?.playing_level ? { playingLevel: row.playing_level } : {}),
       ...profileCompleteness({
         displayName,
         location:
@@ -227,7 +253,7 @@ export class ProfileService {
                 hasNeighborhood: location.status === 'current' && !!location.neighborhood,
               }
             : null,
-        hasPlayingLevel: false,
+        hasPlayingLevel: !!row?.playing_level,
         hasPlayingGoals: false,
         hasWeeklyAvailability: false,
       }),
