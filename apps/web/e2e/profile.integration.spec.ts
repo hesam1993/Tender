@@ -242,11 +242,9 @@ test('playing goals are selectable by keyboard and touch, saved explicitly, and 
   });
   const saved = editor.getByText(messages.profilePlayingGoalsSaved, { exact: true });
   const selectedSummary = editor.getByText(
-    [
-      messages.profilePlayingGoalsOptions.friendly_practice,
-      messages.profilePlayingGoalsOptions.doubles,
-    ].join('، '),
-    { exact: true },
+    new RegExp(
+      `^${messages.profilePlayingGoalsOptions.friendly_practice}.+${messages.profilePlayingGoalsOptions.doubles}$`,
+    ),
   );
 
   await expect(editor.getByText(messages.profilePlayingGoalsUnset, { exact: true })).toBeVisible();
@@ -356,6 +354,13 @@ test('playing goals retain the draft on conflict or interruption and reconcile a
   await expect(retry).toBeFocused();
   await expect(singles).toBeChecked();
   await expect(doubles).toBeChecked();
+
+  const level = page.getByRole('region', { name: messages.profilePlayingLevel });
+  await level.getByRole('button', { name: messages.profilePlayingLevelEdit }).click();
+  await level.getByRole('combobox').selectOption('intermediate');
+  await level.getByRole('button', { name: messages.profilePlayingLevelSave }).click();
+  await expect(level.getByText(messages.profilePlayingLevelSaved, { exact: true })).toBeVisible();
+
   await retry.click();
   await expect(editor.getByText(messages.profilePlayingGoalsSaved, { exact: true })).toBeVisible();
 });

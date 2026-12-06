@@ -13,7 +13,7 @@ import {
   FieldSet,
 } from '@/components/ui/field';
 import { requestPlayerProfile } from '@/lib/player-profile-client';
-import { messages } from '@/locales/fa-IR';
+import { formatProfilePlayingGoals, messages } from '@/locales/fa-IR';
 
 type Props = {
   sessionId: string;
@@ -32,21 +32,21 @@ export function ProfilePlayingGoalsEditor({
 }: Props) {
   const id = useId();
   const [draft, setDraft] = useState<{ version: number; goals: PlayingGoal[] } | null>(null);
-  const [feedback, setFeedback] = useState<'saved' | 'required' | 'conflict' | 'failed' | null>(
-    null,
-  );
+  const [feedback, setFeedback] = useState<'saved' | 'conflict' | 'failed' | null>(null);
+  const [invalid, setInvalid] = useState(false);
   const [saving, setSaving] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const latestProfile = useRef(profile);
   const firstOption = useRef<HTMLInputElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const editing = draft !== null;
-  const savedLabels = playingGoalIds
-    .filter((goal) => profile.playingGoals?.includes(goal))
-    .map((goal) => messages.profilePlayingGoalsOptions[goal]);
 
   useEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => {
+    latestProfile.current = profile;
+  }, [profile]);
   useLayoutEffect(() => {
     if (editing) firstOption.current?.focus();
     else if (restoreFocus.current) {
@@ -61,6 +61,7 @@ export function ProfilePlayingGoalsEditor({
   function close(nextFeedback: 'saved' | null) {
     restoreFocus.current = true;
     setFeedback(nextFeedback);
+    setInvalid(false);
     setDraft(null);
   }
 
@@ -68,17 +69,20 @@ export function ProfilePlayingGoalsEditor({
     event.preventDefault();
     if (!draft || request.current) return;
     if (draft.goals.length === 0) {
-      setFeedback('required');
+      setInvalid(true);
       firstOption.current?.focus();
       return;
     }
 
+    const version =
+      feedback === 'conflict' ? Math.max(draft.version, profile.version) : draft.version;
+    if (version !== draft.version) setDraft({ ...draft, version });
     const controller = new AbortController();
     request.current = controller;
     setSaving(true);
     setFeedback(null);
     const result = await requestPlayerProfile(sessionId, controller.signal, {
-      version: draft.version,
+      version,
       playingGoals: draft.goals,
     });
     let outcome = result;
@@ -92,22 +96,24 @@ export function ProfilePlayingGoalsEditor({
     if (outcome.status === 'session-changed') {
       onSessionChanged();
     } else if (result.status === 'current') {
-      onSaved(result.profile, draft.version);
+      onSaved(result.profile, version);
       close('saved');
-    } else if (outcome.status === 'profile-conflict') {
-      onProfileObserved(outcome.profile);
-      setDraft({ ...draft, version: outcome.profile.version });
-      setFeedback('conflict');
-    } else if (outcome.status === 'current') {
-      const currentGoals = outcome.profile.playingGoals;
-      onProfileObserved(outcome.profile);
+    } else if (outcome.status === 'current' || outcome.status === 'profile-conflict') {
+      // Another editor can observe a newer profile while the request is in flight.
+      const current =
+        latestProfile.current.version > outcome.profile.version
+          ? latestProfile.current
+          : outcome.profile;
+      const savedGoals = current.playingGoals;
+      onProfileObserved(current);
       if (
-        currentGoals?.length === draft.goals.length &&
-        draft.goals.every((goal) => currentGoals.includes(goal))
+        outcome.status === 'current' &&
+        savedGoals?.length === draft.goals.length &&
+        draft.goals.every((goal) => savedGoals.includes(goal))
       ) {
         close('saved');
-      } else if (outcome.profile.version !== draft.version) {
-        setDraft({ ...draft, version: outcome.profile.version });
+      } else if (outcome.status === 'profile-conflict' || current.version !== version) {
+        setDraft({ ...draft, version: current.version });
         setFeedback('conflict');
       } else {
         setFeedback('failed');
@@ -122,7 +128,7 @@ export function ProfilePlayingGoalsEditor({
       <h2 id={id} className="text-xl font-semibold">
         {messages.profilePlayingGoals}
       </h2>
-      <p>{savedLabels.length ? savedLabels.join('، ') : messages.profilePlayingGoalsUnset}</p>
+      <p>{formatProfilePlayingGoals(profile.playingGoals)}</p>
       {draft ? (
         <form className="flex flex-col gap-3" aria-busy={saving} onSubmit={submit}>
           <FieldSet className="gap-2" disabled={saving}>
@@ -131,22 +137,28 @@ export function ProfilePlayingGoalsEditor({
               {playingGoalIds.map((goal, index) => {
                 const optionId = `${id}-${goal}`;
                 return (
-                  <Field key={goal} orientation="horizontal" data-invalid={feedback === 'required'}>
-                    <FieldLabel htmlFor={optionId} className="min-h-11 cursor-pointer">
+                  <Field
+                    key={goal}
+                    orientation="horizontal"
+                    data-invalid={invalid}
+                    className="rounded-md data-[invalid=true]:bg-destructive-surface data-[invalid=true]:outline data-[invalid=true]:outline-destructive"
+                  >
+                    <FieldLabel htmlFor={optionId} className="min-h-11 cursor-pointer px-2">
                       <input
                         ref={index === 0 ? firstOption : undefined}
                         id={optionId}
                         type="checkbox"
                         className="size-5 shrink-0 accent-court focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        aria-invalid={feedback === 'required' || undefined}
-                        aria-describedby={feedback === 'required' ? `${id}-error` : undefined}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={invalid ? `${id}-error` : undefined}
                         checked={draft.goals.includes(goal)}
                         onChange={(event) => {
                           const goals = event.target.checked
                             ? [...draft.goals, goal]
                             : draft.goals.filter((selected) => selected !== goal);
                           setDraft({ ...draft, goals });
-                          if (feedback === 'required' || feedback === 'failed') setFeedback(null);
+                          setInvalid(false);
+                          if (feedback === 'failed') setFeedback(null);
                         }}
                       />
                       {messages.profilePlayingGoalsOptions[goal]}
@@ -155,7 +167,7 @@ export function ProfilePlayingGoalsEditor({
                 );
               })}
             </FieldGroup>
-            {feedback === 'required' ? (
+            {invalid ? (
               <FieldError id={`${id}-error`}>{messages.profilePlayingGoalsRequired}</FieldError>
             ) : null}
           </FieldSet>

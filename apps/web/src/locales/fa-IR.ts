@@ -1,4 +1,4 @@
-import { authMessages, profileMessages } from '@tender/contracts';
+import { authMessages, playingGoalIds, profileMessages, type PlayingGoal } from '@tender/contracts';
 
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const messages = {
@@ -286,3 +286,10 @@ export const messages = {
   confirmVerification: 'ادامه و تأیید ایمیل',
   backHome: 'بازگشت به صفحهٔ آغاز',
 } as const;
+
+export function formatProfilePlayingGoals(goals: readonly PlayingGoal[] = []) {
+  const labels = playingGoalIds
+    .filter((goal) => goals.includes(goal))
+    .map((goal) => messages.profilePlayingGoalsOptions[goal]);
+  return labels.length ? labels.join('، ') : messages.profilePlayingGoalsUnset;
+}
