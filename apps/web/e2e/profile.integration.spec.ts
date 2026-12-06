@@ -374,18 +374,16 @@ test.describe('daily availability', () => {
     isMobile,
   }) => {
     await signInNewPlayer(page, baseURL);
-    const editor = page.getByRole('region', { name: 'زمان‌های آزاد هفتگی' });
-    const edit = editor.getByRole('button', { name: 'ویرایش زمان‌های آزاد هفتگی' });
-    const save = editor.getByRole('button', { name: 'ذخیرهٔ زمان‌های آزاد هفتگی' });
+    const editor = page.getByRole('region', { name: messages.profileWeeklyAvailability });
+    const edit = editor.getByRole('button', { name: messages.profileWeeklyAvailabilityEdit });
+    const save = editor.getByRole('button', { name: messages.profileWeeklyAvailabilitySave });
     const morning = editor.getByRole('checkbox', { name: formatAvailabilityWindow('morning') });
     const evening = editor.getByRole('checkbox', { name: formatAvailabilityWindow('evening') });
-    const saved = editor
-      .getByRole('paragraph')
-      .filter({
-        hasText: new RegExp(
-          `^${messages.profileWeeklyAvailabilityOptions.morning.label}.+${messages.profileWeeklyAvailabilityOptions.evening.label}`,
-        ),
-      });
+    const saved = editor.getByRole('paragraph').filter({
+      hasText: new RegExp(
+        `^${messages.profileWeeklyAvailabilityOptions.morning.label}.+${messages.profileWeeklyAvailabilityOptions.evening.label}`,
+      ),
+    });
 
     await expect(editor.getByText(messages.profileWeeklyAvailabilityContext)).toBeVisible();
     await expect(
