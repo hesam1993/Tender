@@ -241,11 +241,11 @@ test('playing goals are selectable by keyboard and touch, saved explicitly, and 
     name: messages.profilePlayingGoalsOptions.doubles,
   });
   const saved = editor.getByText(messages.profilePlayingGoalsSaved, { exact: true });
-  const selectedSummary = editor.getByText(
-    new RegExp(
+  const selectedSummary = editor.getByRole('paragraph').filter({
+    hasText: new RegExp(
       `^${messages.profilePlayingGoalsOptions.friendly_practice}.+${messages.profilePlayingGoalsOptions.doubles}$`,
     ),
-  );
+  });
 
   await expect(editor.getByText(messages.profilePlayingGoalsUnset, { exact: true })).toBeVisible();
   await edit.click();
