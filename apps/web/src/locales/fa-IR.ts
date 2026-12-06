@@ -1,4 +1,11 @@
-import { authMessages, playingGoalIds, profileMessages, type PlayingGoal } from '@tender/contracts';
+import {
+  authMessages,
+  playingGoalIds,
+  profileMessages,
+  availabilityWindowIds,
+  type AvailabilityWindow,
+  type PlayingGoal,
+} from '@tender/contracts';
 
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const messages = {
@@ -177,6 +184,22 @@ export const messages = {
   profilePlayingGoalsSaveDraft: 'ذخیرهٔ انتخاب‌های جدید',
   profilePlayingGoalsUseSaved: 'استفاده از هدف‌های ذخیره‌شده',
   profilePlayingGoalsUnconfirmed: 'ذخیرهٔ هدف بازی تأیید نشد. انتخاب شما حفظ شده است.',
+  profileWeeklyAvailability: 'زمان‌های آزاد هفتگی',
+  profileWeeklyAvailabilityContext: 'هر روز، به وقت تهران',
+  profileWeeklyAvailabilityOptions: {
+    morning: { label: 'صبح', hours: '۰۷:۰۰–۱۲:۰۰' },
+    afternoon: { label: 'بعدازظهر', hours: '۱۲:۰۰–۱۷:۰۰' },
+    evening: { label: 'عصر', hours: '۱۷:۰۰–۲۲:۰۰' },
+  },
+  profileWeeklyAvailabilityEdit: 'ویرایش زمان‌های آزاد هفتگی',
+  profileWeeklyAvailabilitySave: 'ذخیرهٔ زمان‌های آزاد هفتگی',
+  profileWeeklyAvailabilitySaved: 'زمان‌های آزاد هفتگی ذخیره شد.',
+  profileWeeklyAvailabilityUnset: 'هنوز انتخاب نشده',
+  profileWeeklyAvailabilityRequired: 'حداقل یک بازهٔ زمانی انتخاب کنید.',
+  profileWeeklyAvailabilityConflict: 'پروفایل تغییر کرده است. زمان‌های ذخیره‌شده را بررسی کنید.',
+  profileWeeklyAvailabilitySaveDraft: 'ذخیرهٔ زمان‌های جدید',
+  profileWeeklyAvailabilityUseSaved: 'استفاده از زمان‌های ذخیره‌شده',
+  profileWeeklyAvailabilityUnconfirmed: 'ذخیرهٔ زمان‌های آزاد تأیید نشد. انتخاب شما حفظ شده است.',
   profilePhotoTitle: 'عکس پروفایل',
   profilePhotoChoose: 'انتخاب عکس',
   profilePhotoCamera: 'گرفتن عکس',
@@ -292,4 +315,16 @@ export function formatProfilePlayingGoals(goals: readonly PlayingGoal[] = []) {
     .filter((goal) => goals.includes(goal))
     .map((goal) => messages.profilePlayingGoalsOptions[goal]);
   return labels.length ? labels.join('، ') : messages.profilePlayingGoalsUnset;
+}
+
+export function formatAvailabilityWindow(window: AvailabilityWindow) {
+  const { label, hours } = messages.profileWeeklyAvailabilityOptions[window];
+  return `${label} \u2066${hours}\u2069`;
+}
+
+export function formatWeeklyAvailability(windows: readonly AvailabilityWindow[] = []) {
+  const labels = availabilityWindowIds
+    .filter((window) => windows.includes(window))
+    .map(formatAvailabilityWindow);
+  return labels.length ? labels.join('، ') : messages.profileWeeklyAvailabilityUnset;
 }

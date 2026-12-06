@@ -22,6 +22,7 @@ import { PlayerIdentityEditor } from '@/components/profile/player-identity-edito
 import { ProfileLocationEditor } from '@/components/profile/profile-location-editor';
 import { ProfilePlayingLevelEditor } from '@/components/profile/profile-playing-level-editor';
 import { ProfilePlayingGoalsEditor } from '@/components/profile/profile-playing-goals-editor';
+import { ProfileWeeklyAvailabilityEditor } from '@/components/profile/profile-weekly-availability-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 
 export default function AccountPage() {
@@ -241,6 +242,13 @@ export default function AccountPage() {
                 onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
               />
               <ProfilePlayingGoalsEditor
+                sessionId={profileSessionId}
+                profile={profile}
+                onSessionChanged={editorSessionChanged}
+                onProfileObserved={(next) => reportProfile(profileSessionId, next)}
+                onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
+              />
+              <ProfileWeeklyAvailabilityEditor
                 sessionId={profileSessionId}
                 profile={profile}
                 onSessionChanged={editorSessionChanged}

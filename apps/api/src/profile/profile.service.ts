@@ -4,11 +4,14 @@ import {
   profilePlayingGoalsUpdateSchema,
   profilePlayingLevelUpdateSchema,
   profileUpdateSchema,
+  profileWeeklyAvailabilityUpdateSchema,
+  weeklyAvailabilityTimeZone,
   type PlayerProfile,
   type PlayingGoal,
   type PlayingLevel,
   type ProfileLocationUpdate,
   type SavedProfileLocation,
+  type WeeklyAvailability,
 } from '@tender/contracts';
 import type { PoolClient } from '@tender/database';
 import { SessionService } from '../auth/session.service.js';
@@ -23,6 +26,7 @@ type ProfileRow = {
   display_name: string | null;
   playing_level: PlayingLevel | null;
   playing_goals: PlayingGoal[] | null;
+  weekly_availability: WeeklyAvailability | null;
   version: number;
   city_id: string | null;
   city_label: string | null;
@@ -30,7 +34,7 @@ type ProfileRow = {
   neighborhood_label: string | null;
 };
 const profileColumns =
-  'display_name, playing_level, playing_goals, version, city_id, city_label, neighborhood_id, neighborhood_label';
+  'display_name, playing_level, playing_goals, weekly_availability, version, city_id, city_label, neighborhood_id, neighborhood_label';
 
 export class ProfileSessionChanged extends Error {}
 
@@ -97,11 +101,29 @@ export class ProfileService {
     return data;
   }
 
+  async updateWeeklyAvailability(
+    headers: Headers,
+    expectedSessionId: string | undefined,
+    input: unknown,
+  ) {
+    const { data } = await this.withProfileSession(headers, expectedSessionId, (client, userId) => {
+      const { windows, version } = profileWeeklyAvailabilityUpdateSchema.parse(input);
+      return this.saveField(
+        client,
+        userId,
+        'weekly_availability',
+        { windows, timeZone: weeklyAvailabilityTimeZone },
+        version,
+      );
+    });
+    return data;
+  }
+
   private async saveField(
     client: PoolClient,
     userId: string,
-    column: 'display_name' | 'playing_level' | 'playing_goals',
-    value: string | PlayingGoal[],
+    column: 'display_name' | 'playing_level' | 'playing_goals' | 'weekly_availability',
+    value: string | PlayingGoal[] | WeeklyAvailability,
     version: number,
   ) {
     const {
@@ -259,6 +281,7 @@ export class ProfileService {
       ...(location ? { location } : {}),
       ...(row?.playing_level ? { playingLevel: row.playing_level } : {}),
       ...(row?.playing_goals ? { playingGoals: row.playing_goals } : {}),
+      ...(row?.weekly_availability ? { weeklyAvailability: row.weekly_availability } : {}),
       ...profileCompleteness({
         displayName,
         location:
@@ -271,7 +294,7 @@ export class ProfileService {
             : null,
         hasPlayingLevel: !!row?.playing_level,
         hasPlayingGoals: !!row?.playing_goals?.length,
-        hasWeeklyAvailability: false,
+        hasWeeklyAvailability: !!row?.weekly_availability,
       }),
     };
   }

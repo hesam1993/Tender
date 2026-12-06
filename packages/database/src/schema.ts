@@ -9,6 +9,7 @@ import {
   primaryKey,
   uuid,
   check,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 const dates = () => ({
@@ -213,6 +214,7 @@ export const playerProfile = pgTable(
     displayName: text('display_name'),
     playingLevel: text('playing_level'),
     playingGoals: text('playing_goals').array(),
+    weeklyAvailability: jsonb('weekly_availability'),
     cityId: text('city_id'),
     cityLabel: text('city_label'),
     neighborhoodId: text('neighborhood_id'),
@@ -231,6 +233,16 @@ export const playerProfile = pgTable(
       'player_profile_playing_goals',
       sql`cardinality(${t.playingGoals}) BETWEEN 1 AND 4 AND
           ${t.playingGoals} <@ ARRAY['friendly_practice', 'technique_practice', 'singles', 'doubles']::text[]`,
+    ),
+    check(
+      'player_profile_weekly_availability',
+      sql`${t.weeklyAvailability} IS NULL OR (
+          jsonb_typeof(${t.weeklyAvailability}) = 'object' AND
+          ${t.weeklyAvailability}->>'timeZone' = 'Asia/Tehran' AND
+          jsonb_typeof(${t.weeklyAvailability}->'windows') = 'array' AND
+          (${t.weeklyAvailability}->'windows') <@ '["morning", "afternoon", "evening"]'::jsonb AND
+          (${t.weeklyAvailability}->'windows') <> '[]'::jsonb
+        ) IS TRUE`,
     ),
     check(
       'player_profile_location_labels',

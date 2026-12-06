@@ -279,6 +279,90 @@ test(
     });
 
     await t.test(
+      'a verified player saves one daily availability schedule in Tehran time',
+      async () => {
+        const player = await actor();
+        const saveAvailability = (actor, body, requestOrigin = origin) =>
+          fetch(base + '/profile/weekly-availability', {
+            method: 'PATCH',
+            headers: {
+              ...headers(actor),
+              Origin: requestOrigin,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(body),
+          });
+        const blank = await (await read(player)).json();
+        assert.equal(blank.weeklyAvailability, undefined);
+        assert.ok(blank.missingFields.includes('weeklyAvailability'));
+
+        const firstSave = await saveAvailability(player, {
+          version: 0,
+          windows: ['evening', 'morning', 'evening'],
+        });
+        assert.equal(firstSave.status, 200);
+        const saved = await firstSave.json();
+        assert.deepEqual(saved.weeklyAvailability, {
+          windows: ['morning', 'evening'],
+          timeZone: 'Asia/Tehran',
+        });
+        assert.equal(saved.displayName, null);
+        assert.equal(saved.complete, false);
+        assert.ok(!saved.missingFields.includes('weeklyAvailability'));
+        assert.deepEqual(await (await read(player)).json(), saved);
+        assert.equal((await (await read(second)).json()).weeklyAvailability, undefined);
+
+        const replacement = { version: saved.version, windows: ['afternoon'] };
+        for (const invalid of [
+          { ...replacement, windows: [] },
+          { ...replacement, windows: ['evening', 'midnight'] },
+          { ...replacement, timeZone: 'Europe/Rome' },
+        ]) {
+          assert.equal((await saveAvailability(player, invalid)).status, 400);
+        }
+        assert.equal((await saveAvailability({}, replacement)).status, 401);
+        assert.equal(
+          (await saveAvailability(player, replacement, 'https://other.test')).status,
+          403,
+        );
+        assert.equal(
+          (await saveAvailability({ ...player, sessionId: 'stale' }, replacement)).status,
+          409,
+        );
+        assert.deepEqual(await (await read(player)).json(), saved);
+
+        const named = await (
+          await save(player, { version: saved.version, displayName: 'Sara' })
+        ).json();
+        assert.deepEqual(named.weeklyAvailability, saved.weeklyAvailability);
+        const stale = await saveAvailability(player, replacement);
+        assert.equal(stale.status, 409);
+        assert.deepEqual(await stale.json(), { status: 'profile-conflict', profile: named });
+
+        const competing = await Promise.all([
+          saveAvailability(player, { ...replacement, version: named.version }),
+          saveLocation(player, {
+            version: named.version,
+            cityId: 'city-a',
+            neighborhoodId: 'area-a',
+          }),
+        ]);
+        assert.deepEqual(competing.map(({ status }) => status).sort(), [200, 409]);
+        const current = await (await read(player)).json();
+        const updated = await saveAvailability(player, {
+          ...replacement,
+          version: current.version,
+        });
+        assert.equal(updated.status, 200);
+        assert.deepEqual(await updated.json(), {
+          ...current,
+          version: current.version + 1,
+          weeklyAvailability: { windows: ['afternoon'], timeZone: 'Asia/Tehran' },
+        });
+      },
+    );
+
+    await t.test(
       'a verified player saves their catalog location independently of their name',
       async () => {
         const player = await actor();

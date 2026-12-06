@@ -99,6 +99,13 @@
       "when": 1796556746856,
       "tag": "0013_profile_playing_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796559549845,
+      "tag": "0014_profile_weekly_availability",
+      "breakpoints": true
     }
   ]
 }
