@@ -61,6 +61,13 @@ export class ProfileController {
     );
   }
 
+  @Patch('weekly-availability')
+  updateWeeklyAvailability(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respondToUpdate(req, res, () =>
+      this.profile.updateWeeklyAvailability(this.cookies(req), req.get(profileSessionHeader), body),
+    );
+  }
+
   private respondToUpdate(
     req: Request,
     res: Response,

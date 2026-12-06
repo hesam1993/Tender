@@ -63,6 +63,30 @@ export const profilePlayingGoalsUpdateSchema = profileUpdateSchema
   .extend({ playingGoals: playingGoalsSchema });
 export type ProfilePlayingGoalsUpdate = z.infer<typeof profilePlayingGoalsUpdateSchema>;
 
+const availabilityWindowSchema = z.enum(['morning', 'afternoon', 'evening']);
+export const availabilityWindowIds = availabilityWindowSchema.options;
+export type AvailabilityWindow = z.infer<typeof availabilityWindowSchema>;
+
+const availabilityWindowsSchema = z
+  .array(availabilityWindowSchema)
+  .min(1)
+  .transform((values) => {
+    const selected = new Set(values);
+    return availabilityWindowIds.filter((window) => selected.has(window));
+  });
+
+export const weeklyAvailabilityTimeZone = 'Asia/Tehran';
+const weeklyAvailabilitySchema = z.object({
+  windows: availabilityWindowsSchema,
+  timeZone: z.literal(weeklyAvailabilityTimeZone),
+});
+export type WeeklyAvailability = z.infer<typeof weeklyAvailabilitySchema>;
+
+export const profileWeeklyAvailabilityUpdateSchema = profileUpdateSchema
+  .pick({ version: true })
+  .extend({ windows: availabilityWindowsSchema });
+export type ProfileWeeklyAvailabilityUpdate = z.infer<typeof profileWeeklyAvailabilityUpdateSchema>;
+
 export const profileFieldSchema = z.enum([
   'displayName',
   'city',
@@ -80,6 +104,7 @@ export const playerProfileSchema = z.object({
   location: savedProfileLocationSchema.optional(),
   playingLevel: playingLevelSchema.optional(),
   playingGoals: playingGoalsSchema.optional(),
+  weeklyAvailability: weeklyAvailabilitySchema.optional(),
   complete: z.boolean(),
   missingFields: z.array(z.string()),
 });

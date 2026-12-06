@@ -4,6 +4,7 @@ import {
   displayNameSchema,
   profileLocationUpdateSchema,
   profilePlayingLevelUpdateSchema,
+  profileWeeklyAvailabilityUpdateSchema,
   profilePlayingGoalsUpdateSchema,
 } from '@tender/contracts';
 
@@ -94,5 +95,22 @@ test('playing goals are a nonempty set of recognized IDs', () => {
     { ...update, displayName: 'Injected' },
   ]) {
     assert.equal(profilePlayingGoalsUpdateSchema.safeParse(invalid).success, false);
+  }
+});
+
+test('availability accepts a daily window set and keeps time zone and days off the write contract', () => {
+  const update = { version: 3, windows: ['evening', 'morning', 'evening', 'afternoon'] };
+  assert.deepEqual(profileWeeklyAvailabilityUpdateSchema.parse(update), {
+    version: 3,
+    windows: ['morning', 'afternoon', 'evening'],
+  });
+  for (const invalid of [
+    { version: 3, windows: [] },
+    { version: 3, windows: ['evening', 'midnight'] },
+    { version: 3, windows: 'morning' },
+    { ...update, timeZone: 'Europe/Rome' },
+    { ...update, days: ['saturday'] },
+  ]) {
+    assert.equal(profileWeeklyAvailabilityUpdateSchema.safeParse(invalid).success, false);
   }
 });

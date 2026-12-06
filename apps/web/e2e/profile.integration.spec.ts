@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
 
-import { messages } from '../src/locales/fa-IR';
+import { formatAvailabilityWindow, messages } from '../src/locales/fa-IR';
 const profilePath = '/api/v1/profile';
 
 test.beforeEach(() => {
@@ -363,4 +363,100 @@ test('playing goals retain the draft on conflict or interruption and reconcile a
 
   await retry.click();
   await expect(editor.getByText(messages.profilePlayingGoalsSaved, { exact: true })).toBeVisible();
+});
+
+test.describe('daily availability', () => {
+  test.use({ timezoneId: 'Europe/Rome' });
+
+  test('availability uses Tehran hours when selected by keyboard or touch', async ({
+    page,
+    baseURL,
+    isMobile,
+  }) => {
+    await signInNewPlayer(page, baseURL);
+    const editor = page.getByRole('region', { name: 'زمان‌های آزاد هفتگی' });
+    const edit = editor.getByRole('button', { name: 'ویرایش زمان‌های آزاد هفتگی' });
+    const save = editor.getByRole('button', { name: 'ذخیرهٔ زمان‌های آزاد هفتگی' });
+    const morning = editor.getByRole('checkbox', { name: formatAvailabilityWindow('morning') });
+    const evening = editor.getByRole('checkbox', { name: formatAvailabilityWindow('evening') });
+    const saved = editor
+      .getByRole('paragraph')
+      .filter({
+        hasText: new RegExp(
+          `^${messages.profileWeeklyAvailabilityOptions.morning.label}.+${messages.profileWeeklyAvailabilityOptions.evening.label}`,
+        ),
+      });
+
+    await expect(editor.getByText(messages.profileWeeklyAvailabilityContext)).toBeVisible();
+    await expect(
+      editor.getByText(messages.profileWeeklyAvailabilityUnset, { exact: true }),
+    ).toBeVisible();
+    await edit.click();
+    await expect(editor.getByRole('checkbox')).toHaveCount(3);
+    await expect(editor.getByRole('checkbox', { checked: true })).toHaveCount(0);
+    await save.click();
+    await expect(editor.getByRole('alert')).toHaveText(messages.profileWeeklyAvailabilityRequired);
+    await expect(morning).toBeFocused();
+    if (isMobile) await evening.tap();
+    else await evening.check();
+    await morning.press('Space');
+    await save.click();
+    await expect(saved).toContainText(messages.profileWeeklyAvailabilityOptions.morning.hours);
+    await expect(saved).toContainText(messages.profileWeeklyAvailabilityOptions.evening.hours);
+    await expect(edit).toBeFocused();
+
+    await page.reload();
+    await expect(editor.getByText(messages.profileWeeklyAvailabilityContext)).toBeVisible();
+    await expect(saved).toBeVisible();
+    await edit.click();
+    await expect(morning).toBeChecked();
+    await expect(evening).toBeChecked();
+    await morning.uncheck();
+    await editor.getByRole('button', { name: messages.cancel, exact: true }).click();
+    await edit.click();
+    await expect(morning).toBeChecked();
+    await expect(evening).toBeChecked();
+
+    if (!isMobile) {
+      // The desktop flow also verifies the shared editor against the availability endpoint.
+      await morning.uncheck();
+      const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+      const path = profilePath + '/weekly-availability';
+      const other = await page.request.patch(path, {
+        headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
+        data: { version: 1, windows: ['afternoon'] },
+      });
+      expect(other.status()).toBe(200);
+      await save.click();
+      await expect(editor.getByRole('alert')).toHaveText(
+        messages.profileWeeklyAvailabilityConflict,
+      );
+      await expect(
+        editor.getByRole('paragraph').filter({
+          hasText: messages.profileWeeklyAvailabilityOptions.afternoon.hours,
+        }),
+      ).toBeVisible();
+      await expect(evening).toBeChecked();
+      await expect(morning).not.toBeChecked();
+
+      await page.route(
+        `**${path}`,
+        async (route) => {
+          expect((await route.fetch()).status()).toBe(200);
+          await route.abort();
+        },
+        { times: 1 },
+      );
+      await editor
+        .getByRole('button', { name: messages.profileWeeklyAvailabilitySaveDraft })
+        .click();
+      await expect(editor.getByRole('status')).toHaveText(messages.profileWeeklyAvailabilitySaved);
+      await expect(
+        editor.getByRole('paragraph').filter({
+          hasText: messages.profileWeeklyAvailabilityOptions.evening.hours,
+        }),
+      ).toBeVisible();
+      await expect(editor.getByText(messages.profileWeeklyAvailabilityContext)).toBeVisible();
+    }
+  });
 });

@@ -7,15 +7,17 @@ import {
   type ProfileLocationUpdate,
   type ProfilePlayingGoalsUpdate,
   type ProfilePlayingLevelUpdate,
+  type ProfileWeeklyAvailabilityUpdate,
 } from '@tender/contracts';
 
 import { SignOutBlocked, signOutCoordinator } from './sign-out-coordinator';
 
-type ProfileUpdate =
+export type ProfileUpdate =
   | { displayName: string; version: number }
   | ProfileLocationUpdate
   | ProfilePlayingLevelUpdate
-  | ProfilePlayingGoalsUpdate;
+  | ProfilePlayingGoalsUpdate
+  | ProfileWeeklyAvailabilityUpdate;
 type ProfileResult =
   | { status: 'current' | 'profile-conflict'; profile: PlayerProfile }
   | {
@@ -52,6 +54,7 @@ async function sendProfileRequest(
     if (update && 'cityId' in update) path += '/location';
     else if (update && 'playingLevel' in update) path += '/playing-level';
     else if (update && 'playingGoals' in update) path += '/playing-goals';
+    else if (update && 'windows' in update) path += '/weekly-availability';
     const response = await fetch(path, {
       headers,
       cache: 'no-store',
