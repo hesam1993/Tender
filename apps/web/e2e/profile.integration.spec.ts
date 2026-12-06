@@ -224,3 +224,143 @@ test('playing level keeps the draft on save failure and conflict and discards it
     editor.getByText(messages.profilePlayingLevelOptions.beginner, { exact: true }),
   ).toBeVisible();
 });
+
+test('playing goals are selectable by keyboard and touch, saved explicitly, and restored on cancel', async ({
+  page,
+  baseURL,
+  isMobile,
+}) => {
+  await signInNewPlayer(page, baseURL);
+  const editor = page.getByRole('region', { name: messages.profilePlayingGoals });
+  const edit = editor.getByRole('button', { name: messages.profilePlayingGoalsEdit });
+  const save = editor.getByRole('button', { name: messages.profilePlayingGoalsSave });
+  const friendly = editor.getByRole('checkbox', {
+    name: messages.profilePlayingGoalsOptions.friendly_practice,
+  });
+  const doubles = editor.getByRole('checkbox', {
+    name: messages.profilePlayingGoalsOptions.doubles,
+  });
+  const saved = editor.getByText(messages.profilePlayingGoalsSaved, { exact: true });
+  const selectedSummary = editor.getByRole('paragraph').filter({
+    hasText: new RegExp(
+      `^${messages.profilePlayingGoalsOptions.friendly_practice}.+${messages.profilePlayingGoalsOptions.doubles}$`,
+    ),
+  });
+
+  await expect(editor.getByText(messages.profilePlayingGoalsUnset, { exact: true })).toBeVisible();
+  await edit.click();
+  await expect(editor.getByRole('checkbox')).toHaveCount(4);
+  await expect(editor.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await save.click();
+  await expect(editor.getByRole('alert')).toHaveText(messages.profilePlayingGoalsRequired);
+  await expect(friendly).toBeFocused();
+  await friendly.press('Space');
+  if (isMobile) await doubles.tap();
+  else await doubles.check();
+  await expect(editor.getByText(messages.profilePlayingGoalsUnset, { exact: true })).toBeVisible();
+  await save.click();
+  await expect(saved).toBeVisible();
+  await expect(edit).toBeFocused();
+  await expect(selectedSummary).toBeVisible();
+
+  await page.reload();
+  await edit.click();
+  await expect(friendly).toBeChecked();
+  await expect(doubles).toBeChecked();
+  await friendly.uncheck();
+  await doubles.uncheck();
+  await save.click();
+  await expect(editor.getByRole('alert')).toHaveText(messages.profilePlayingGoalsRequired);
+  await expect(selectedSummary).toBeVisible();
+  await editor.getByRole('button', { name: messages.cancel, exact: true }).click();
+  await edit.click();
+  await expect(friendly).toBeChecked();
+  await expect(doubles).toBeChecked();
+});
+
+test('playing goals retain the draft on conflict or interruption and reconcile a committed save', async ({
+  page,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'The same browser request and conflict behavior is covered on desktop');
+  await signInNewPlayer(page, baseURL);
+  const editor = page.getByRole('region', { name: messages.profilePlayingGoals });
+  const edit = editor.getByRole('button', { name: messages.profilePlayingGoalsEdit });
+  const save = editor.getByRole('button', { name: messages.profilePlayingGoalsSave });
+  const singles = editor.getByRole('checkbox', {
+    name: messages.profilePlayingGoalsOptions.singles,
+  });
+  const doubles = editor.getByRole('checkbox', {
+    name: messages.profilePlayingGoalsOptions.doubles,
+  });
+  const path = profilePath + '/playing-goals';
+  const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+
+  await edit.click();
+  await singles.check();
+  expect(
+    (
+      await page.request.patch(path, {
+        headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
+        data: { version: 0, playingGoals: ['doubles'] },
+      })
+    ).status(),
+  ).toBe(200);
+  await save.click();
+  const conflict = editor.getByRole('alert');
+  await expect(conflict).toContainText(messages.profilePlayingGoalsConflict);
+  await expect(
+    editor.getByText(messages.profilePlayingGoalsOptions.doubles, { exact: true }).first(),
+  ).toBeVisible();
+  await expect(singles).toBeChecked();
+  await expect(doubles).not.toBeChecked();
+  await editor.getByRole('button', { name: messages.profilePlayingGoalsUseSaved }).click();
+  await edit.click();
+  await expect(singles).not.toBeChecked();
+  await expect(doubles).toBeChecked();
+
+  await doubles.uncheck();
+  await singles.check();
+  await page.route(`**${path}`, (route) => route.abort(), { times: 1 });
+  await save.click();
+  await expect(editor.getByRole('alert')).toHaveText(messages.profilePlayingGoalsUnconfirmed);
+  await expect(singles).toBeChecked();
+  await expect(doubles).not.toBeChecked();
+
+  await page.route(
+    `**${path}`,
+    async (route) => {
+      expect((await route.fetch()).status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(editor.getByText(messages.profilePlayingGoalsSaved, { exact: true })).toBeVisible();
+  await expect(
+    editor.getByText(messages.profilePlayingGoalsOptions.singles, { exact: true }),
+  ).toBeVisible();
+
+  await edit.click();
+  await doubles.check();
+  const concurrent = await page.request.patch(path, {
+    headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
+    data: { version: 2, playingGoals: ['friendly_practice'] },
+  });
+  expect(concurrent.status()).toBe(200);
+  await save.click();
+  const retry = editor.getByRole('button', { name: messages.profilePlayingGoalsSaveDraft });
+  await expect(retry).toBeFocused();
+  await expect(singles).toBeChecked();
+  await expect(doubles).toBeChecked();
+
+  const level = page.getByRole('region', { name: messages.profilePlayingLevel });
+  await level.getByRole('button', { name: messages.profilePlayingLevelEdit }).click();
+  await level.getByRole('combobox').selectOption('intermediate');
+  await level.getByRole('button', { name: messages.profilePlayingLevelSave }).click();
+  await expect(level.getByText(messages.profilePlayingLevelSaved, { exact: true })).toBeVisible();
+
+  await retry.click();
+  await expect(editor.getByText(messages.profilePlayingGoalsSaved, { exact: true })).toBeVisible();
+});

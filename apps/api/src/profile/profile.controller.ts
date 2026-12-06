@@ -54,6 +54,13 @@ export class ProfileController {
     );
   }
 
+  @Patch('playing-goals')
+  updatePlayingGoals(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respondToUpdate(req, res, () =>
+      this.profile.updatePlayingGoals(this.cookies(req), req.get(profileSessionHeader), body),
+    );
+  }
+
   private respondToUpdate(
     req: Request,
     res: Response,

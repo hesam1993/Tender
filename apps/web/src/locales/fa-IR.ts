@@ -1,4 +1,4 @@
-import { authMessages, profileMessages } from '@tender/contracts';
+import { authMessages, playingGoalIds, profileMessages, type PlayingGoal } from '@tender/contracts';
 
 // Persian product copy. Keep user-facing text out of templates and application logic.
 export const messages = {
@@ -161,6 +161,22 @@ export const messages = {
   profilePlayingLevelConflict:
     'پروفایل تغییر کرده است. سطح ذخیره‌شده را بررسی کنید و دوباره ذخیره کنید.',
   profilePlayingLevelSaveFailed: 'ذخیرهٔ سطح بازی تأیید نشد. انتخاب شما حفظ شده است.',
+  profilePlayingGoals: 'هدف بازی',
+  profilePlayingGoalsOptions: {
+    friendly_practice: 'تمرین دوستانه',
+    technique_practice: 'تمرین تکنیک',
+    singles: 'بازی انفرادی',
+    doubles: 'بازی دوبل',
+  },
+  profilePlayingGoalsEdit: 'ویرایش هدف بازی',
+  profilePlayingGoalsSave: 'ذخیرهٔ هدف بازی',
+  profilePlayingGoalsSaved: 'هدف بازی ذخیره شد.',
+  profilePlayingGoalsUnset: 'هنوز انتخاب نشده',
+  profilePlayingGoalsRequired: 'حداقل یک هدف بازی انتخاب کنید.',
+  profilePlayingGoalsConflict: 'پروفایل تغییر کرده است. هدف‌های ذخیره‌شده را بررسی کنید.',
+  profilePlayingGoalsSaveDraft: 'ذخیرهٔ انتخاب‌های جدید',
+  profilePlayingGoalsUseSaved: 'استفاده از هدف‌های ذخیره‌شده',
+  profilePlayingGoalsUnconfirmed: 'ذخیرهٔ هدف بازی تأیید نشد. انتخاب شما حفظ شده است.',
   profilePhotoTitle: 'عکس پروفایل',
   profilePhotoChoose: 'انتخاب عکس',
   profilePhotoCamera: 'گرفتن عکس',
@@ -270,3 +286,10 @@ export const messages = {
   confirmVerification: 'ادامه و تأیید ایمیل',
   backHome: 'بازگشت به صفحهٔ آغاز',
 } as const;
+
+export function formatProfilePlayingGoals(goals: readonly PlayingGoal[] = []) {
+  const labels = playingGoalIds
+    .filter((goal) => goals.includes(goal))
+    .map((goal) => messages.profilePlayingGoalsOptions[goal]);
+  return labels.length ? labels.join('، ') : messages.profilePlayingGoalsUnset;
+}

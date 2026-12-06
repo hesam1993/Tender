@@ -212,6 +212,7 @@ export const playerProfile = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     displayName: text('display_name'),
     playingLevel: text('playing_level'),
+    playingGoals: text('playing_goals').array(),
     cityId: text('city_id'),
     cityLabel: text('city_label'),
     neighborhoodId: text('neighborhood_id'),
@@ -225,6 +226,11 @@ export const playerProfile = pgTable(
     check(
       'player_profile_playing_level',
       sql`${t.playingLevel} IN ('beginner', 'intermediate', 'advanced')`,
+    ),
+    check(
+      'player_profile_playing_goals',
+      sql`cardinality(${t.playingGoals}) BETWEEN 1 AND 4 AND
+          ${t.playingGoals} <@ ARRAY['friendly_practice', 'technique_practice', 'singles', 'doubles']::text[]`,
     ),
     check(
       'player_profile_location_labels',
