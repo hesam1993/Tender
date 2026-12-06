@@ -1,9 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   profileLocationUpdateSchema,
+  profilePlayingGoalsUpdateSchema,
   profilePlayingLevelUpdateSchema,
   profileUpdateSchema,
   type PlayerProfile,
+  type PlayingGoal,
   type PlayingLevel,
   type ProfileLocationUpdate,
   type SavedProfileLocation,
@@ -20,6 +22,7 @@ import {
 type ProfileRow = {
   display_name: string | null;
   playing_level: PlayingLevel | null;
+  playing_goals: PlayingGoal[] | null;
   version: number;
   city_id: string | null;
   city_label: string | null;
@@ -27,7 +30,7 @@ type ProfileRow = {
   neighborhood_label: string | null;
 };
 const profileColumns =
-  'display_name, playing_level, version, city_id, city_label, neighborhood_id, neighborhood_label';
+  'display_name, playing_level, playing_goals, version, city_id, city_label, neighborhood_id, neighborhood_label';
 
 export class ProfileSessionChanged extends Error {}
 
@@ -82,11 +85,23 @@ export class ProfileService {
     return data;
   }
 
+  async updatePlayingGoals(
+    headers: Headers,
+    expectedSessionId: string | undefined,
+    input: unknown,
+  ) {
+    const { data } = await this.withProfileSession(headers, expectedSessionId, (client, userId) => {
+      const { playingGoals, version } = profilePlayingGoalsUpdateSchema.parse(input);
+      return this.saveField(client, userId, 'playing_goals', playingGoals, version);
+    });
+    return data;
+  }
+
   private async saveField(
     client: PoolClient,
     userId: string,
-    column: 'display_name' | 'playing_level',
-    value: string,
+    column: 'display_name' | 'playing_level' | 'playing_goals',
+    value: string | PlayingGoal[],
     version: number,
   ) {
     const {
@@ -243,6 +258,7 @@ export class ProfileService {
       version: row?.version ?? 0,
       ...(location ? { location } : {}),
       ...(row?.playing_level ? { playingLevel: row.playing_level } : {}),
+      ...(row?.playing_goals ? { playingGoals: row.playing_goals } : {}),
       ...profileCompleteness({
         displayName,
         location:
@@ -254,7 +270,7 @@ export class ProfileService {
               }
             : null,
         hasPlayingLevel: !!row?.playing_level,
-        hasPlayingGoals: false,
+        hasPlayingGoals: !!row?.playing_goals?.length,
         hasWeeklyAvailability: false,
       }),
     };

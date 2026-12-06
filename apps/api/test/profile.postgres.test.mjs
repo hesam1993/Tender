@@ -214,6 +214,70 @@ test(
       },
     );
 
+    await t.test('a verified player replaces goals under the shared profile version', async () => {
+      const player = await actor();
+      const saveGoals = (actor, body, requestOrigin = origin) =>
+        fetch(base + '/profile/playing-goals', {
+          method: 'PATCH',
+          headers: { ...headers(actor), Origin: requestOrigin, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const blank = await (await read(player)).json();
+      assert.equal(blank.playingGoals, undefined);
+      assert.ok(blank.missingFields.includes('playingGoals'));
+
+      const update = {
+        version: 0,
+        playingGoals: ['doubles', 'technique_practice', 'singles', 'friendly_practice', 'singles'],
+      };
+      const firstSave = await saveGoals(player, update);
+      assert.equal(firstSave.status, 200);
+      const saved = await firstSave.json();
+      assert.deepEqual(saved.playingGoals, [
+        'friendly_practice',
+        'technique_practice',
+        'singles',
+        'doubles',
+      ]);
+      assert.equal(saved.displayName, null);
+      assert.equal(saved.complete, false);
+      assert.ok(!saved.missingFields.includes('playingGoals'));
+      assert.deepEqual(await (await read(player)).json(), saved);
+      assert.equal((await (await read(second)).json()).playingGoals, undefined);
+
+      for (const playingGoals of [[], ['singles', 'unknown']]) {
+        assert.equal(
+          (await saveGoals(player, { version: saved.version, playingGoals })).status,
+          400,
+        );
+      }
+      assert.equal((await saveGoals({}, update)).status, 401);
+      assert.equal((await saveGoals(player, update, 'https://other.test')).status, 403);
+      assert.equal((await saveGoals({ ...player, sessionId: 'stale' }, update)).status, 409);
+      assert.deepEqual(await (await read(player)).json(), saved);
+
+      const nameSave = await save(player, { version: saved.version, displayName: 'Sara' });
+      assert.equal(nameSave.status, 200);
+      const named = await nameSave.json();
+      assert.deepEqual(named.playingGoals, saved.playingGoals);
+      const replacement = { version: saved.version, playingGoals: ['doubles'] };
+      const stale = await saveGoals(player, replacement);
+      assert.equal(stale.status, 409);
+      assert.deepEqual(await stale.json(), { status: 'profile-conflict', profile: named });
+
+      const outcomes = await Promise.all([
+        saveGoals(player, { ...replacement, version: named.version }),
+        saveGoals(player, { version: named.version, playingGoals: ['singles'] }),
+      ]);
+      assert.deepEqual(outcomes.map(({ status }) => status).sort(), [200, 409]);
+      const winner = await outcomes.find(({ ok }) => ok).json();
+      assert.equal(winner.version, named.version + 1);
+      assert.equal(winner.displayName, 'Sara');
+      assert.equal(winner.playingGoals.length, 1);
+      assert.ok(['singles', 'doubles'].includes(winner.playingGoals[0]));
+      assert.deepEqual(await (await read(player)).json(), winner);
+    });
+
     await t.test(
       'a verified player saves their catalog location independently of their name',
       async () => {

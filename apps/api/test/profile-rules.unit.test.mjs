@@ -4,6 +4,7 @@ import {
   displayNameSchema,
   profileLocationUpdateSchema,
   profilePlayingLevelUpdateSchema,
+  profilePlayingGoalsUpdateSchema,
 } from '@tender/contracts';
 
 test('display names preserve Persian half-spaces and count normalized visible characters', () => {
@@ -68,5 +69,30 @@ test('a location update accepts only the version, catalog IDs, and explicit conf
     { ...update, confirmNeighborhoodRemoval: false },
   ]) {
     assert.equal(profileLocationUpdateSchema.safeParse(invalid).success, false);
+  }
+});
+
+test('playing goals are a nonempty set of recognized IDs', () => {
+  const update = {
+    version: 3,
+    playingGoals: ['doubles', 'singles', 'doubles', 'friendly_practice'],
+  };
+  assert.deepEqual(profilePlayingGoalsUpdateSchema.parse(update), {
+    version: 3,
+    playingGoals: ['friendly_practice', 'singles', 'doubles'],
+  });
+  assert.deepEqual(
+    profilePlayingGoalsUpdateSchema.parse({ version: 0, playingGoals: ['technique_practice'] }),
+    { version: 0, playingGoals: ['technique_practice'] },
+  );
+  for (const invalid of [
+    { version: 3 },
+    { version: 3, playingGoals: [] },
+    { version: 3, playingGoals: null },
+    { version: 3, playingGoals: ['singles', 'unknown'] },
+    { version: -1, playingGoals: ['doubles'] },
+    { ...update, displayName: 'Injected' },
+  ]) {
+    assert.equal(profilePlayingGoalsUpdateSchema.safeParse(invalid).success, false);
   }
 });

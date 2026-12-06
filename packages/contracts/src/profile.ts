@@ -46,6 +46,23 @@ export const profilePlayingLevelUpdateSchema = profileUpdateSchema
   .extend({ playingLevel: playingLevelSchema });
 export type ProfilePlayingLevelUpdate = z.infer<typeof profilePlayingLevelUpdateSchema>;
 
+const playingGoalSchema = z.enum(['friendly_practice', 'technique_practice', 'singles', 'doubles']);
+export const playingGoalIds = playingGoalSchema.options;
+export type PlayingGoal = z.infer<typeof playingGoalSchema>;
+
+const playingGoalsSchema = z
+  .array(playingGoalSchema)
+  .min(1)
+  .transform((values) => {
+    const selected = new Set(values);
+    return playingGoalIds.filter((goal) => selected.has(goal));
+  });
+
+export const profilePlayingGoalsUpdateSchema = profileUpdateSchema
+  .pick({ version: true })
+  .extend({ playingGoals: playingGoalsSchema });
+export type ProfilePlayingGoalsUpdate = z.infer<typeof profilePlayingGoalsUpdateSchema>;
+
 export const profileFieldSchema = z.enum([
   'displayName',
   'city',
@@ -62,6 +79,7 @@ export const playerProfileSchema = z.object({
   displayName: z.string().nullable(),
   location: savedProfileLocationSchema.optional(),
   playingLevel: playingLevelSchema.optional(),
+  playingGoals: playingGoalsSchema.optional(),
   complete: z.boolean(),
   missingFields: z.array(z.string()),
 });
