@@ -102,11 +102,15 @@ The welcome design establishes Tender's visual identity. Preserve its palette, l
 
 ## Application layout and page designs
 
-The current Persian application layout proposal is documented in [designs/application/layout.md](designs/application/layout.md), with editable exports in [designs/application/Readme.md](designs/application/Readme.md).
+The [application design board](designs/application/index.html) is the required visual reference for every story. Read it with the [layout and interaction specification](designs/application/layout.md). The [design package guide](designs/application/Readme.md) describes the editable exports.
+
+1. Before implementation, identify the relevant screen anchors, flows, and layout details. Record these references in the story. For backend and infrastructure work, identify the application behavior the story supports, or record that the story has no screen impact.
+2. Implement the applicable layout, Persian copy, controls, navigation, interaction states, and mobile and desktop RTL behavior from those references. Use the approved story decisions for refinements that supersede older mockup details and record the differences. Resolve material gaps or conflicts in story refinement before implementing the affected behavior.
+3. Before reporting the story ready, check the implemented screens and flows against the listed references. Record the design checks and agreed deviations alongside the story's acceptance evidence and in its PR.
 
 Use four shared layout patterns: public/onboarding, main application with RTL bottom navigation, focused tasks with a back action, and conversations with a keyboard-aware composer. The main sections in RTL order are کشف بازیکن، هم‌بازی‌ها، بازی‌ها، پروفایل. On desktop, the navigation becomes a right-hand rail. Reuse the existing palette and shared component geometry across all pages.
 
-The design package includes representative states and navigation, not implemented application behavior. Follow the documented remaining design details before treating it as implementation-complete.
+Use the design board for representative states and navigation. Use the layout specification for details and states beyond the frames, and verify behavior in the implemented application.
 
 ### Structured player inputs and discovery interaction
 
