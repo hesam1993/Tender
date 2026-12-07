@@ -16,14 +16,22 @@ test('sign-in starts with keyboard-accessible Back to the correct public entry',
   await expect(back).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/');
-  await page.goto('/signup');
-  await page.getByRole('banner').getByRole('link', { name: messages.signin }).click();
-  await back.click();
-  await expect(page).toHaveURL('/signup');
-  await page.goto('/verification-request');
-  await page.getByRole('link', { name: messages.signin, exact: true }).click();
-  await back.click();
-  await expect(page).toHaveURL('/verification-request');
+  for (const [caller, source] of [
+    ['/signup', 'signup'],
+    ['/verification-request', 'verification'],
+  ] as const) {
+    await page.goto(caller);
+    await page.getByRole('link', { name: messages.signin, exact: true }).click();
+    await page.getByRole('link', { name: messages.signinRecovery, exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: messages.requestRecovery, level: 1 }),
+    ).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL(`/signin?from=${source}`);
+    await expect(back).toHaveAttribute('href', caller);
+    await back.click();
+    await expect(page).toHaveURL(caller);
+  }
 });
 
 test('recovery returns to session-expired sign-in with a fresh form', async ({ page }, info) => {

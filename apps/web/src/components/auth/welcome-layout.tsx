@@ -6,9 +6,11 @@ import type { ReactNode } from 'react';
 export function WelcomeLayout({
   children,
   linkHome = false,
+  signinHref = '/signin',
 }: {
   children: ReactNode;
   linkHome?: boolean;
+  signinHref?: string;
 }) {
   return (
     <div className="mx-auto max-w-lg px-6 lg:max-w-7xl lg:px-12">
@@ -26,7 +28,7 @@ export function WelcomeLayout({
           )}
         </div>
         <Button asChild variant="ghost">
-          <Link href={linkHome ? '/signin?from=signup' : '/signin'}>{messages.signin}</Link>
+          <Link href={signinHref}>{messages.signin}</Link>
         </Button>
       </header>
 

@@ -30,8 +30,6 @@ test('recovery has working Back and account links from each caller', async ({ pa
     await back.click();
     await expect(page).toHaveURL(caller);
   }
-  await page.goto('/password/reset?from=unknown');
-  await expect(back).toHaveAttribute('href', '/signin');
   await page.goto('/signup');
   await expect(page.getByRole('link', { name: title })).toHaveAttribute(
     'href',

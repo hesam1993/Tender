@@ -7,7 +7,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { authEmailAcceptedSchema, passwordRequirements, signupSchema } from '@tender/contracts';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { retryAfterSeconds } from '@/lib/retry-after';
-import { recoveryRequestHref } from '@/lib/auth-navigation';
+import { recoveryRequestHref, signinEntryHref } from '@/lib/auth-navigation';
 import { RetryCountdown } from './retry-countdown';
 import { VerificationMailHelp } from './verification-mail-help';
 import { Button } from '@/components/ui/button';
@@ -202,7 +202,7 @@ export function SignupForm() {
         ) : null}
       </div>
       <Button asChild variant="outline">
-        <Link href="/signin?from=signup">{messages.signupReturningMember}</Link>
+        <Link href={signinEntryHref('signup')}>{messages.signupReturningMember}</Link>
       </Button>
       <Button asChild variant="link" className="self-start">
         <Link href="/verification-request">{messages.requestVerification}</Link>
