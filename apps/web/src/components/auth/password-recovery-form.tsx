@@ -12,12 +12,22 @@ import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { requestPasswordRecovery } from '@/lib/auth-client';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { RetryCountdown } from '@/components/auth/retry-countdown';
-export function PasswordRecoveryForm() {
+import { useEmailConfirmation } from '@/hooks/use-email-confirmation';
+import { FocusedAuthHeader } from './focused-auth-header';
+import { EmailRequestConfirmation } from './email-request-confirmation';
+
+export function PasswordRecoveryForm({
+  backHref,
+  backBusy,
+}: {
+  backHref: string;
+  backBusy: boolean;
+}) {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const [emailError, setEmailError] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const { accepted, setAccepted, emailInput, editEmail } = useEmailConfirmation();
   const busy = useRef(false);
   const retry = useRetryCountdown(`recovery:${email.trim().toLowerCase()}`);
   function validateEmail(value: string) {
@@ -29,7 +39,7 @@ export function PasswordRecoveryForm() {
     const input = authEmailSchema.safeParse({ email });
     if (!input.success) {
       setEmailError(messages.invalidEmail);
-      inputRef.current?.focus();
+      emailInput.current?.focus();
       return;
     }
     busy.current = true;
@@ -42,9 +52,8 @@ export function PasswordRecoveryForm() {
         case 'accepted':
         case 'rate-limited':
           retry.start(retryAfterSeconds(result.retryAfterHeader, result.retryAfter));
-          setMessage(
-            result.status === 'accepted' ? messages.recoveryAccepted : messages.requestLimited,
-          );
+          if (result.status === 'accepted') setAccepted(true);
+          else setMessage(messages.requestLimited);
           break;
         case 'failed':
           setMessage(messages.recoveryFailed);
@@ -58,8 +67,29 @@ export function PasswordRecoveryForm() {
       setPending(false);
     }
   }
+  if (accepted)
+    return (
+      <>
+        <FocusedAuthHeader
+          title={messages.recoveryConfirmationTitle}
+          backHref={backHref}
+          busy={backBusy}
+        />
+        <EmailRequestConfirmation>
+          <p className="text-sm leading-7 text-muted-foreground">{messages.recoveryAccepted}</p>
+          <Button asChild>
+            <Link href="/signin">{messages.recoveryReturnToSignin}</Link>
+          </Button>
+          <Button type="button" variant="outline" onClick={editEmail}>
+            {messages.editOrRetryRecovery}
+          </Button>
+        </EmailRequestConfirmation>
+      </>
+    );
   return (
-    <section className="mx-auto flex flex-col gap-6">
+    <section className="flex flex-col gap-6">
+      <FocusedAuthHeader title={messages.recoveryTitle} backHref={backHref} busy={backBusy} />
+      <p className="text-sm leading-7 text-muted-foreground">{messages.resetReopen}</p>
       <h1 className="text-3xl font-semibold">{messages.requestRecovery}</h1>
       <p className="leading-8 text-muted-foreground">{messages.recoveryMailHelp}</p>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4" aria-busy={pending}>
@@ -67,7 +97,7 @@ export function PasswordRecoveryForm() {
           <Field data-disabled={pending} data-invalid={Boolean(emailError)}>
             <FieldLabel htmlFor="email">{messages.email}</FieldLabel>
             <Input
-              ref={inputRef}
+              ref={emailInput}
               id="email"
               name="email"
               type="email"

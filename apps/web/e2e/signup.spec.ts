@@ -148,9 +148,9 @@ test('failed signup preserves email, clears password and never stores it in brow
   expect(storage).not.toContain('Abcdef1!');
 });
 
-test('pending signup prevents repeats and accepted response offers generic guidance with server retry time', async ({
+test('signup confirmation takes focus and keeps resend feedback and its countdown', async ({
   page,
-}) => {
+}, info) => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -161,33 +161,66 @@ test('pending signup prevents repeats and accepted response offers generic guida
     await gate;
     await route.fulfill({ status: 202, json: authAccepted });
   });
-  await page.route('**/api/v1/auth/verification-requests', (route) =>
-    route.fulfill({ status: 429, headers: { 'Retry-After': '60' }, json: { retryAfter: 60 } }),
-  );
+  let resends = 0;
+  await page.route('**/api/v1/auth/verification-requests', (route) => {
+    resends++;
+    if (resends === 1) return route.abort('failed');
+    return route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '60' },
+      json: { retryAfter: 60 },
+    });
+  });
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/signup');
+  const historyLength = await page.evaluate(() => history.length);
   const clockTime = new Date('2026-11-12T12:00:00Z');
   await page.clock.install({ time: clockTime });
   await page.clock.pauseAt(clockTime);
-  await page.getByLabel('ایمیل', { exact: true }).fill('accepted@example.test');
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'در حال ارسال…' })).toBeDisabled();
+  await page.getByLabel(messages.email, { exact: true }).fill('accepted@example.test');
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signup, exact: true }).click();
+  await expect(page.getByRole('button', { name: messages.sending })).toBeDisabled();
   release();
-  await expect(page.getByRole('heading', { name: 'ایمیل خود را بررسی کنید' })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('اگر ایمیل شما تأیید شده است، وارد شوید.');
+  const confirmation = page.getByRole('heading', { name: messages.checkEmail, level: 1 });
+  await expect(confirmation).toBeFocused();
+  await expect(page).toHaveURL('/signup');
+  expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  await expect(page.getByRole('heading', { name: messages.welcomeTitle })).toHaveCount(0);
+  await expect(page.locator('[data-slot="tennis-court"]')).toBeVisible();
+  await expect(page.getByText(messages.signupConfirmationAccepted, { exact: true })).toBeVisible();
+  await expect(page.getByText('accepted@example.test', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: messages.signin, exact: true })).toHaveAttribute(
+    'href',
+    '/signin',
+  );
+  await page.screenshot({ path: info.outputPath('signup-confirmation.png'), fullPage: true });
   expect(calls).toBe(1);
-  const resend = page.getByRole('button', { name: 'درخواست دوبارهٔ ایمیل تأیید' });
+  const resend = page.getByRole('button', { name: messages.resendVerification });
   await expect(resend).toBeDisabled();
-  await expect(page.getByRole('timer')).toContainText('۶۰');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(60));
   await page.clock.runFor(1000);
-  await expect(page.getByRole('timer')).toContainText('۵۹');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(59));
   await page.clock.fastForward(59000);
   await expect(resend).toBeEnabled();
   await resend.click();
-  await expect(page.getByRole('timer')).toContainText('۶۰');
+  await expect(page.getByRole('status')).toContainText(messages.networkFailed);
+  await expect(confirmation).toBeVisible();
+  await expect(page.getByText('accepted@example.test', { exact: true })).toBeVisible();
+  await resend.click();
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(60));
   await expect(resend).toBeDisabled();
   await page.clock.runFor(1000);
-  await expect(page.getByRole('timer')).toContainText('۵۹');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(59));
+  await page.getByRole('button', { name: messages.authBack, exact: true }).click();
+  const email = page.getByLabel(messages.email, { exact: true });
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue('accepted@example.test');
+  await expect(page.getByLabel(messages.password, { exact: true })).toBeEmpty();
+  await expect(page.getByRole('button', { name: messages.signup, exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(email).toBeEmpty();
+  await expect(confirmation).toHaveCount(0);
 });
 
 test('standalone resend highlights invalid email, counts down after success and resets for the next accepted resend', async ({

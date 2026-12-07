@@ -198,24 +198,14 @@ export function PasswordResetFlow() {
       setInFlight(false);
     }
   }
-  const header = (
-    <FocusedAuthHeader
-      title={messages.recoveryTitle}
-      backHref={backHref}
-      busy={view === 'checking' || view === 'submitting' || inFlight}
-    />
-  );
-  if (view === 'request')
-    return (
-      <section className="flex flex-col gap-6">
-        {header}
-        <p className="text-sm leading-7 text-muted-foreground">{messages.resetReopen}</p>
-        <PasswordRecoveryForm />
-      </section>
-    );
+  if (view === 'request') return <PasswordRecoveryForm backHref={backHref} backBusy={inFlight} />;
   return (
     <section className="flex flex-col gap-6">
-      {header}
+      <FocusedAuthHeader
+        title={messages.recoveryTitle}
+        backHref={backHref}
+        busy={view === 'checking' || view === 'submitting' || inFlight}
+      />
       <h1 className="text-3xl font-semibold">{messages.resetTitle}</h1>
       <div role="status" aria-live="polite">
         <Alert role="presentation">

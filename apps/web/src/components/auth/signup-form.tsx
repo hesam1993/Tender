@@ -4,12 +4,17 @@ import { messages } from '@/locales/fa-IR';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
-import { authEmailAcceptedSchema, passwordRequirements, signupSchema } from '@tender/contracts';
+import { passwordRequirements, signupSchema } from '@tender/contracts';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
+import { useEmailConfirmation } from '@/hooks/use-email-confirmation';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { recoveryRequestHref, signinEntryHref } from '@/lib/auth-navigation';
+import { requestSignupEmail, type SignupEmailRequest } from '@/lib/auth-client';
 import { RetryCountdown } from './retry-countdown';
+import { EmailRequestConfirmation } from './email-request-confirmation';
 import { VerificationMailHelp } from './verification-mail-help';
+import { FocusedAuthHeader, FocusedAuthLayout } from './focused-auth-header';
+import { WelcomeLayout } from './welcome-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel, FieldDescription, FieldError, FieldGroup } from '@/components/ui/field';
@@ -25,11 +30,10 @@ export function SignupForm() {
   const [email, setEmail] = useState('');
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
-  const [accepted, setAccepted] = useState(false);
+  const { accepted, setAccepted, emailInput, editEmail } = useEmailConfirmation();
   const [message, setMessage] = useState('');
   const [fields, setFields] = useState<{ email?: string; password?: string }>({});
   const password = useRef<HTMLInputElement>(null);
-  const emailInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const retry = useRetryCountdown(email.trim().toLowerCase());
   function validateField(field: 'email' | 'password', value: string) {
@@ -55,39 +59,31 @@ export function SignupForm() {
       else password.current?.focus();
       return;
     }
-    await request('/api/v1/auth/sign-up', parsed.data);
+    await request({ path: 'sign-up', data: parsed.data });
   }
-  async function request(path: string, body: object) {
+  async function request(input: SignupEmailRequest) {
     if (busy.current || retry.remaining > 0) return;
     busy.current = true;
     setPending(true);
     setFields({});
     setMessage('');
     try {
-      const response = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(20000),
-      });
-      if (response.ok) {
-        const result = authEmailAcceptedSchema.safeParse(await response.json().catch(() => null));
-        retry.start(
-          retryAfterSeconds(
-            response.headers.get('Retry-After'),
-            result.success ? result.data.retryAfter : undefined,
-          ),
-        );
-        setAccepted(true);
-        setMessage(messages.verificationAccepted);
-      } else if (response.status === 429) {
-        const result = (await response.json().catch(() => null)) as { retryAfter?: unknown } | null;
-        retry.start(retryAfterSeconds(response.headers.get('Retry-After'), result?.retryAfter));
-        setMessage(messages.requestLimited);
-      } else setMessage(messages.signupFailed);
-    } catch {
-      setMessage(messages.networkFailed);
+      const result = await requestSignupEmail(input);
+      switch (result.status) {
+        case 'accepted':
+        case 'rate-limited':
+          retry.start(retryAfterSeconds(result.retryAfterHeader, result.retryAfter));
+          if (result.status === 'rate-limited') setMessage(messages.requestLimited);
+          else if (accepted) setMessage(messages.verificationResendAccepted);
+          else setAccepted(true);
+          break;
+        case 'failed':
+          setMessage(messages.signupFailed);
+          break;
+        case 'connection-failed':
+          setMessage(messages.networkFailed);
+          break;
+      }
     } finally {
       if (password.current) password.current.value = '';
       setVisible(false);
@@ -95,9 +91,55 @@ export function SignupForm() {
       setPending(false);
     }
   }
+  const feedback = (
+    <div role="status" aria-live="polite" className="empty:absolute">
+      {message ? (
+        <Alert role="presentation">
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      ) : null}
+    </div>
+  );
+  if (accepted)
+    return (
+      <FocusedAuthLayout>
+        <FocusedAuthHeader
+          title={messages.signupConfirmationTitle}
+          busy={pending}
+          onBack={() => {
+            setMessage('');
+            editEmail();
+          }}
+        />
+        <EmailRequestConfirmation>
+          <p className="text-sm leading-7 text-muted-foreground">
+            {messages.signupConfirmationAccepted}
+          </p>
+          <VerificationMailHelp />
+          <p className="text-sm leading-7 text-muted-foreground">
+            {messages.signupConfirmationNext}
+          </p>
+          <p className="break-all">
+            {messages.emailPrefix} <bdi dir="ltr">{email}</bdi>
+          </p>
+          <Button
+            type="button"
+            disabled={pending || retry.remaining > 0}
+            onClick={() => void request({ path: 'verification-requests', data: { email } })}
+          >
+            {pending ? messages.sending : messages.resendVerification}
+          </Button>
+          <RetryCountdown seconds={retry.remaining} />
+          {feedback}
+          <Button asChild variant="outline">
+            <Link href="/signin">{messages.signin}</Link>
+          </Button>
+        </EmailRequestConfirmation>
+      </FocusedAuthLayout>
+    );
   return (
-    <section className="flex flex-col gap-4">
-      {!accepted ? (
+    <WelcomeLayout linkHome signinHref={signinEntryHref('signup')}>
+      <section className="flex flex-col gap-4">
         <form noValidate onSubmit={submit} aria-busy={pending} className="flex flex-col gap-4">
           <h2 className="text-2xl font-semibold">{messages.signupTitle}</h2>
           <FieldGroup>
@@ -166,51 +208,19 @@ export function SignupForm() {
             </Button>
           </FieldGroup>
         </form>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <h2 className="text-xl font-semibold">{messages.checkEmail}</h2>
-          <VerificationMailHelp />
-          <p>
-            {messages.emailPrefix} <bdi>{email}</bdi>
-          </p>
-          <Button
-            type="button"
-            disabled={pending || retry.remaining > 0}
-            onClick={() => void request('/api/v1/auth/verification-requests', { email })}
-          >
-            {pending ? messages.sending : messages.resendVerification}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => {
-              setAccepted(false);
-              setMessage('');
-            }}
-          >
-            {messages.editEmail}
-          </Button>
-        </div>
-      )}
-      <RetryCountdown seconds={retry.remaining} />
-      <div role="status" aria-live="polite" className="empty:absolute">
-        {message ? (
-          <Alert role="presentation">
-            <AlertDescription>{message}</AlertDescription>
-          </Alert>
-        ) : null}
-      </div>
-      <Button asChild variant="outline">
-        <Link href={signinEntryHref('signup')}>{messages.signupReturningMember}</Link>
-      </Button>
-      <Button asChild variant="link" className="self-start">
-        <Link href="/verification-request">{messages.requestVerification}</Link>
-      </Button>
-      <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
-      <Button asChild variant="link">
-        <Link href={recoveryRequestHref('signup')}>{messages.requestRecovery}</Link>
-      </Button>
-    </section>
+        <RetryCountdown seconds={retry.remaining} />
+        {feedback}
+        <Button asChild variant="outline">
+          <Link href={signinEntryHref('signup')}>{messages.signupReturningMember}</Link>
+        </Button>
+        <Button asChild variant="link" className="self-start">
+          <Link href="/verification-request">{messages.requestVerification}</Link>
+        </Button>
+        <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
+        <Button asChild variant="link">
+          <Link href={recoveryRequestHref('signup')}>{messages.requestRecovery}</Link>
+        </Button>
+      </section>
+    </WelcomeLayout>
   );
 }

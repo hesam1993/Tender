@@ -42,10 +42,21 @@ test('recovery has working Back and account links from each caller', async ({ pa
   await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
   await page.getByRole('button', { name: messages.signup, exact: true }).click();
   await expect(page.getByRole('heading', { name: messages.checkEmail })).toBeVisible();
+  await page.getByRole('button', { name: messages.authBack, exact: true }).click();
   await page.getByRole('link', { name: title }).click();
   await expect(page.getByRole('button', { name: button })).toBeVisible();
   await expect(page.getByRole('link', { name: messages.signin, exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: messages.signup, exact: true })).toBeVisible();
+  await page.route(endpoint, (route) =>
+    route.fulfill({ status: 202, json: passwordRecoveryAccepted }),
+  );
+  await page.getByLabel(messages.email, { exact: true }).fill('new@example.test');
+  await page.getByRole('button', { name: button }).click();
+  await expect(page.getByRole('heading', { name: messages.checkEmail, level: 1 })).toBeFocused();
+  await expect(page.getByRole('link', { name: messages.recoveryReturnToSignin })).toHaveAttribute(
+    'href',
+    '/signin',
+  );
   await back.click();
   await expect(page).toHaveURL('/signup');
   await expect(page.getByLabel(messages.email, { exact: true })).toBeEmpty();
@@ -53,7 +64,7 @@ test('recovery has working Back and account links from each caller', async ({ pa
 
 test('recovery validates with focus/error correction and blocks duplicate pending submissions', async ({
   page,
-}) => {
+}, info) => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -65,7 +76,9 @@ test('recovery validates with focus/error correction and blocks duplicate pendin
     await gate;
     await route.fulfill({ status: 202, json: passwordRecoveryAccepted });
   });
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/password/reset');
+  const historyLength = await page.evaluate(() => history.length);
   const email = page.getByLabel(messages.email, { exact: true });
   await email.fill('bad');
   await page.getByRole('button', { name: button }).click();
@@ -79,9 +92,19 @@ test('recovery validates with focus/error correction and blocks duplicate pendin
   await page.locator('form').dispatchEvent('submit');
   await expect.poll(() => calls).toBe(1);
   release();
-  await expect(page.getByRole('status')).toContainText(messages.recoveryAccepted);
-  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(60));
+  await expect(page.getByRole('heading', { name: messages.checkEmail, level: 1 })).toBeFocused();
+  await expect(page.getByText(messages.recoveryAccepted, { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="tennis-court"]')).toBeVisible();
+  await expect(email).toHaveCount(0);
+  await expect(page.getByText(/known@example\.test/i)).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  await page.screenshot({ path: info.outputPath('recovery-confirmation.png'), fullPage: true });
+  await page.getByRole('button', { name: messages.editOrRetryRecovery }).click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue('KNOWN@EXAMPLE.TEST');
+  await expect(page.getByRole('timer')).toBeVisible();
   await expect(page.getByRole('button', { name: button })).toBeDisabled();
+  expect(calls).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -131,6 +154,6 @@ test('recovery preserves email and permits retry after a network failure', async
   await expect(email).toHaveValue('recover@example.test');
   await expect(submit).toBeEnabled();
   await submit.click();
-  await expect(page.getByRole('status')).toContainText(messages.recoveryAccepted);
-  await expect(submit).toBeDisabled();
+  await expect(page.getByText(messages.recoveryAccepted, { exact: true })).toBeVisible();
+  await expect(submit).toHaveCount(0);
 });

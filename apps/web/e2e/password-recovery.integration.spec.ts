@@ -3,9 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
 import { deliverAuthMail } from '../../worker/dist/auth-mail.js';
 import { createAuthMailDelivery } from '../../worker/dist/auth-mail-transport.js';
+import { messages } from '../src/locales/fa-IR';
 const actor = 'browser-session@example.test',
   other = 'browser-other@example.test';
-const button = 'درخواست ایمیل بازیابی';
+const button = messages.requestRecoveryEmail;
 async function database() {
   if (!process.env.TEST_DATABASE_URL || !process.env.TENDER_E2E_SCHEMA_FILE)
     throw new Error('Isolated database required');
@@ -61,7 +62,7 @@ test('real request reaches durable worker mail, opens safely and preserves the s
     );
     await page.getByRole('button', { name: button }).click();
     expect((await res).status()).toBe(202);
-    await expect(page.getByRole('status')).toContainText('اگر حسابی با این نشانی واجد شرایط باشد');
+    await expect(page.getByText(messages.recoveryAccepted, { exact: true })).toBeVisible();
     while (await deliverAuthMail(db, delivery.transport, delivery.from)) {
       /* actual persisted jobs */
     }
@@ -120,19 +121,20 @@ test('real known and unknown requests display identical result and authoritative
   try {
     for (const email of [actor, 'unknown-browser@example.test']) {
       await page.goto('/password/reset');
-      await page.getByLabel('ایمیل', { exact: true }).fill(email);
+      await page.getByLabel(messages.email, { exact: true }).fill(email);
       await page.getByRole('button', { name: button }).click();
-      await expect(page.getByRole('status')).toContainText(
-        'اگر حسابی با این نشانی واجد شرایط باشد',
-      );
-      const result = await page.getByRole('status').innerText();
+      await expect(page.getByText(messages.recoveryAccepted, { exact: true })).toBeVisible();
+      await expect(page.getByText(email, { exact: true })).toHaveCount(0);
+      const result = await page.getByRole('main').innerText();
       if (!known) known = result;
       else expect(result).toBe(known);
+      await page.getByRole('button', { name: messages.editOrRetryRecovery }).click();
       await expect(page.getByRole('button', { name: button })).toBeDisabled();
       await page.reload();
-      await page.getByLabel('ایمیل', { exact: true }).fill(email);
+      await expect(page.getByLabel(messages.email, { exact: true })).toBeEmpty();
+      await page.getByLabel(messages.email, { exact: true }).fill(email);
       await page.getByRole('button', { name: button }).click();
-      await expect(page.getByRole('status')).toContainText('درخواست موقتاً محدود شده است.');
+      await expect(page.getByRole('status')).toContainText(messages.requestLimited);
       await expect(page.getByRole('button', { name: button })).toBeDisabled();
     }
     expect(
@@ -169,10 +171,10 @@ test('public recovery works during pending logout without unlocking or clearing 
     await page.getByRole('button', { name: button, exact: true }).click();
     await page.getByLabel('ایمیل', { exact: true }).fill(other);
     await page.getByRole('button', { name: button }).click();
-    await expect(page.getByRole('status')).toContainText('اگر حسابی با این نشانی واجد شرایط باشد');
+    await expect(page.getByText(messages.recoveryAccepted, { exact: true })).toBeVisible();
     expect(await intents()).toEqual(before);
     expect(await snapshot(db)).toEqual(state);
-    await page.getByRole('link', { name: 'ورود', exact: true }).click();
+    await page.getByRole('link', { name: messages.recoveryReturnToSignin, exact: true }).click();
     await expect(page.getByText(/خروج از سرور در انتظار اتصال است/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeDisabled();
   } finally {

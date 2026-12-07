@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
 import { deliverAuthMail } from '../../worker/dist/auth-mail.js';
+import { messages } from '../src/locales/fa-IR';
 async function database() {
   if (!process.env.TEST_DATABASE_URL || !process.env.TENDER_E2E_SCHEMA_FILE)
     throw new Error('Isolated database required');
@@ -45,9 +46,9 @@ async function login(page: Page, email: string, password = 'Abcdef1!') {
 }
 async function recovery(page: Page, db: ReturnType<typeof createDatabase>, email: string) {
   await page.goto('/password/reset');
-  await page.getByLabel('ایمیل', { exact: true }).fill(email);
-  await page.getByRole('button', { name: 'درخواست ایمیل بازیابی', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('اگر حسابی با این نشانی واجد شرایط باشد');
+  await page.getByLabel(messages.email, { exact: true }).fill(email);
+  await page.getByRole('button', { name: messages.requestRecoveryEmail, exact: true }).click();
+  await expect(page.getByText(messages.recoveryAccepted, { exact: true })).toBeVisible();
   const mail: { to: string; text: string }[] = [];
   while (
     await deliverAuthMail(
