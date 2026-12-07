@@ -4,15 +4,17 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { messages } from '@/locales/fa-IR';
 
+type BackAction = { backHref: string; onBack?: never } | { onBack: () => void; backHref?: never };
+
 export function FocusedAuthHeader({
   title,
   backHref,
+  onBack,
   backLabel = messages.authBack,
   busy = false,
   mainHeading = false,
-}: {
+}: BackAction & {
   title: string;
-  backHref: string;
   backLabel?: string;
   busy?: boolean;
   mainHeading?: boolean;
@@ -26,8 +28,8 @@ export function FocusedAuthHeader({
   );
   return (
     <header className="flex items-center gap-3">
-      {busy ? (
-        <Button type="button" variant="ghost" className="px-3" disabled>
+      {busy || backHref === undefined ? (
+        <Button type="button" variant="ghost" className="px-3" disabled={busy} onClick={onBack}>
           {action}
         </Button>
       ) : (

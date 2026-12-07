@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAccount, requestPasswordRecovery, verifyEmail } from '../src/lib/auth-client.ts';
+import {
+  readAccount,
+  requestPasswordRecovery,
+  requestSignupEmail,
+  verifyEmail,
+} from '../src/lib/auth-client.ts';
 
 const failures = [
   [
@@ -12,6 +17,30 @@ const failures = [
   ['unavailable response', async () => Response.json({}, { status: 503 })],
   ['malformed success', async () => Response.json({ bad: true }, { status: 202 })],
 ];
+
+test('signup needs an accepted response and resend retains authoritative retry metadata', async (t) => {
+  const signup = { email: 'player@example.test', password: 'Abcdef1!' };
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ status: 'unavailable' }, { status: 200 }),
+  );
+  assert.deepEqual(await requestSignupEmail('sign-up', signup), { status: 'connection-failed' });
+  fetch.mock.mockImplementation(async () =>
+    Response.json({ status: 'accepted', message: '' }, { status: 202 }),
+  );
+  assert.deepEqual(await requestSignupEmail('sign-up', signup), {
+    status: 'accepted',
+    retryAfter: undefined,
+    retryAfterHeader: null,
+  });
+  fetch.mock.mockImplementation(async () =>
+    Response.json({ retryAfter: 240 }, { status: 429, headers: { 'Retry-After': '300' } }),
+  );
+  assert.deepEqual(await requestSignupEmail('verification-requests', { email: signup.email }), {
+    status: 'rate-limited',
+    retryAfter: 240,
+    retryAfterHeader: '300',
+  });
+});
 
 test('password recovery distinguishes server rejection, malformed data, and network failures', async (t) => {
   for (const [label, fetch] of failures) {

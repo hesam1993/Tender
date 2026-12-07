@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { messages } from '@/locales/fa-IR';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CourtArtwork } from './court-artwork';
 
 export function WelcomeLayout({
   children,
@@ -39,22 +40,9 @@ export function WelcomeLayout({
           </h1>
           <p className="text-muted-foreground">{messages.welcomeTagline}</p>
         </div>
-        <svg
-          data-slot="tennis-court"
-          aria-hidden="true"
-          viewBox="0 0 342 146"
-          className="block h-auto w-full rounded-xl lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-16 lg:self-start"
-        >
-          <rect width="342" height="146" className="fill-court" />
-          <path
-            d="M24 18h294v110H24z M63 18v110 M279 18v110 M24 47h294 M24 99h294 M171 47v52"
-            fill="none"
-            className="stroke-court-line"
-            strokeWidth="1.5"
-          />
-          <path d="M12 74h318" fill="none" className="stroke-background" strokeWidth="2" />
-          <circle cx="263" cy="111" r="13" className="fill-primary" />
-        </svg>
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-16 lg:self-start">
+          <CourtArtwork />
+        </div>
         <div className="min-w-0 lg:col-start-1">{children}</div>
       </main>
     </div>

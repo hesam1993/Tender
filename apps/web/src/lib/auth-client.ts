@@ -19,13 +19,13 @@ export function postAuth(
   });
 }
 
-type RecoveryResult =
+type EmailRequestResult =
   | { status: 'accepted' | 'rate-limited'; retryAfter: unknown; retryAfterHeader: string | null }
   | { status: 'failed' | 'connection-failed' };
 
-export async function requestPasswordRecovery(data: { email: string }): Promise<RecoveryResult> {
+async function requestAuthEmail(path: string, data: object): Promise<EmailRequestResult> {
   try {
-    const response = await postAuth('password-recovery-requests', data);
+    const response = await postAuth(path, data);
     if (response.ok) {
       const result = authEmailAcceptedSchema.parse(await response.json());
       return {
@@ -46,6 +46,17 @@ export async function requestPasswordRecovery(data: { email: string }): Promise<
   } catch {
     return { status: 'connection-failed' };
   }
+}
+
+export function requestSignupEmail(
+  path: 'sign-up' | 'verification-requests',
+  data: { email: string; password?: string },
+) {
+  return requestAuthEmail(path, data);
+}
+
+export function requestPasswordRecovery(data: { email: string }) {
+  return requestAuthEmail('password-recovery-requests', data);
 }
 
 export async function verifyEmail(token: string): Promise<'verified' | 'invalid' | 'unavailable'> {

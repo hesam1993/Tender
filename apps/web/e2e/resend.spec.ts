@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { authAccepted } from '@tender/contracts';
+import { messages } from '../src/locales/fa-IR';
 const help =
   'صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. فقط جدیدترین پیوند تأیید معتبر است؛ ایمیل قدیمی ممکن است دیرتر برسد.';
 
@@ -37,6 +38,9 @@ test('signup verification request offers real resend help, pending protection an
   release();
   await expect(page.getByRole('timer')).toContainText('۶۰');
   await expect(resend).toBeDisabled();
+  await page.reload();
+  await expect(page.getByLabel(messages.email, { exact: true })).toBeEmpty();
+  await expect(page.getByRole('heading', { name: messages.checkEmail, level: 1 })).toHaveCount(0);
 });
 
 test('verification-error recovery reaches the working form, preserves email after failure and permits retry', async ({
