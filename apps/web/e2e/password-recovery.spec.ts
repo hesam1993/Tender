@@ -5,14 +5,12 @@ const endpoint = '**/api/v1/auth/password-recovery-requests';
 const title = messages.requestRecovery;
 const button = messages.requestRecoveryEmail;
 
-test('recovery has real signup and sign-in entries before and after signup acceptance', async ({
-  page,
-}, info) => {
+test('recovery has working Back and account links from each caller', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/signin');
-  await page.getByRole('link', { name: title, exact: true }).click();
-  await expect(page).toHaveURL('/password/reset');
+  await page.getByRole('link', { name: messages.signinRecovery, exact: true }).click();
+  await expect(page).toHaveURL('/password/reset?from=signin');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByLabel(messages.email, { exact: true })).toHaveAttribute('dir', 'ltr');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -23,8 +21,22 @@ test('recovery has real signup and sign-in entries before and after signup accep
     fullPage: true,
   });
   expect(errors).toEqual([]);
+  const back = page.getByRole('link', { name: messages.authBack, exact: true });
+  await back.click();
+  await expect(page).toHaveURL('/signin');
+  for (const caller of ['/', '/verification-request']) {
+    await page.goto(caller);
+    await page.getByRole('link', { name: title, exact: true }).click();
+    await back.click();
+    await expect(page).toHaveURL(caller);
+  }
+  await page.goto('/password/reset?from=unknown');
+  await expect(back).toHaveAttribute('href', '/signin');
   await page.goto('/signup');
-  await expect(page.getByRole('link', { name: title })).toHaveAttribute('href', '/password/reset');
+  await expect(page.getByRole('link', { name: title })).toHaveAttribute(
+    'href',
+    '/password/reset?from=signup',
+  );
   await page.route('**/api/v1/auth/sign-up', (route) =>
     route.fulfill({ status: 202, json: { status: 'accepted', message: 'accepted' } }),
   );
@@ -34,6 +46,11 @@ test('recovery has real signup and sign-in entries before and after signup accep
   await expect(page.getByRole('heading', { name: messages.checkEmail })).toBeVisible();
   await page.getByRole('link', { name: title }).click();
   await expect(page.getByRole('button', { name: button })).toBeVisible();
+  await expect(page.getByRole('link', { name: messages.signin, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: messages.signup, exact: true })).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL('/signup');
+  await expect(page.getByLabel(messages.email, { exact: true })).toBeEmpty();
 });
 
 test('recovery validates with focus/error correction and blocks duplicate pending submissions', async ({

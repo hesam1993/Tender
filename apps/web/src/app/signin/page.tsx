@@ -1,8 +1,15 @@
 import { SigninForm } from '@/components/auth/signin-form';
-export default function SigninPage() {
+import { FocusedAuthLayout } from '@/components/auth/focused-auth-header';
+
+export default async function SigninPage({ searchParams }: PageProps<'/signin'>) {
+  const { from, reason } = await searchParams;
+  const recovering = (Array.isArray(reason) ? reason[0] : reason) === 'session';
+  let backHref = '/';
+  if (!recovering && from === 'signup') backHref = '/signup';
+  if (!recovering && from === 'verification') backHref = '/verification-request';
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12">
-      <SigninForm />
-    </main>
+    <FocusedAuthLayout>
+      <SigninForm backHref={backHref} recovering={recovering} />
+    </FocusedAuthLayout>
   );
 }

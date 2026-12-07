@@ -35,6 +35,7 @@ import {
   setAccountIdentity,
 } from '@/lib/session-lifecycle';
 import { SignOutNotice } from './sign-out-lifecycle';
+import { FocusedAuthHeader } from './focused-auth-header';
 
 type Values = { currentPassword: string; newPassword: string; confirmPassword: string };
 const empty = (): Values => ({ currentPassword: '', newPassword: '', confirmPassword: '' });
@@ -225,7 +226,12 @@ export function PasswordChangeForm() {
   ] as const;
   return (
     <>
-      <h1 className="text-3xl font-semibold">{messages.changePassword}</h1>
+      <FocusedAuthHeader
+        title={messages.changePassword}
+        backHref="/account"
+        backLabel={messages.backAccount}
+        mainHeading
+      />
       <p className="leading-8 text-muted-foreground">{messages.changeHelp}</p>
       <SignOutNotice />
       {message || !['ready', 'submitting'].includes(status) ? (
@@ -306,9 +312,6 @@ export function PasswordChangeForm() {
           </Button>
         </>
       ) : null}
-      <Button asChild variant="outline">
-        <Link href="/account">{messages.backAccount}</Link>
-      </Button>
     </>
   );
 }

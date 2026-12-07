@@ -24,6 +24,7 @@ import { ProfilePlayingLevelEditor } from '@/components/profile/profile-playing-
 import { ProfilePlayingGoalsEditor } from '@/components/profile/profile-playing-goals-editor';
 import { ProfileWeeklyAvailabilityEditor } from '@/components/profile/profile-weekly-availability-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
+import { sessionRecoverySignin } from '@/lib/auth-navigation';
 
 export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
@@ -267,11 +268,7 @@ export default function AccountPage() {
       </Button>
       {status === 'unauthorized' || status === 'reauthenticate' ? (
         <Button asChild variant="outline">
-          <Link
-            href={
-              status === 'reauthenticate' ? '/signin?reason=session&returnTo=%2Faccount' : '/signin'
-            }
-          >
+          <Link href={status === 'reauthenticate' ? sessionRecoverySignin : '/signin'}>
             {messages.signin}
           </Link>
         </Button>

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
@@ -18,18 +18,17 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RetryCountdown } from './retry-countdown';
 import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { retryAfterSeconds } from '@/lib/retry-after';
+import { recoveryRequestHref } from '@/lib/auth-navigation';
 import { announceSessionChange } from '@/lib/session-lifecycle';
 import { signOutCoordinator, SignOutBlocked } from '@/lib/sign-out-coordinator';
 import { SignOutNotice, useSignOutStatus } from './sign-out-lifecycle';
+import { FocusedAuthHeader } from './focused-auth-header';
 
-export function SigninForm() {
-  const [recovering, setRecovering] = useState(false);
-  useEffect(() => {
-    setRecovering(new URLSearchParams(window.location.search).get('reason') === 'session');
-  }, []);
+export function SigninForm({ backHref, recovering }: { backHref: string; recovering: boolean }) {
   const [email, setEmail] = useState('');
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
+  const [navigating, startNavigation] = useTransition();
   const [message, setMessage] = useState('');
   const [invalid, setInvalid] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
@@ -42,7 +41,7 @@ export function SigninForm() {
   const locked = ['checking', 'pending', 'storage-error'].includes(signOutStatus);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy.current || retry.remaining > 0 || locked) return;
+    if (busy.current || navigating || retry.remaining > 0 || locked) return;
     const parsed = authEmailSchema.safeParse({ email });
     if (!parsed.success) {
       setInvalid(true);
@@ -93,7 +92,8 @@ export function SigninForm() {
         return;
       }
       announceSessionChange();
-      router.replace(allowedReturnTarget(result.destination, window.location.origin));
+      const destination = allowedReturnTarget(result.destination, window.location.origin);
+      startNavigation(() => router.replace(destination));
     } catch (error) {
       if (!(error instanceof SignOutBlocked)) setMessage(messages.connectionFailed);
     } finally {
@@ -105,7 +105,11 @@ export function SigninForm() {
   }
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-3xl font-semibold">{messages.signinTitle}</h1>
+      <FocusedAuthHeader title={messages.signin} backHref={backHref} busy={pending || navigating} />
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold">{messages.signinTitle}</h1>
+        <p className="text-sm text-muted-foreground">{messages.signinHelp}</p>
+      </div>
       <SignOutNotice />
       {recovering && !locked ? (
         <p className="leading-8 text-muted-foreground">{messages.sessionRecovery}</p>
@@ -180,8 +184,10 @@ export function SigninForm() {
           <Link href="/verification-request">{messages.requestVerification}</Link>
         </Button>
       ) : null}
-      <Button asChild variant="link">
-        <Link href="/password/reset">{messages.requestRecovery}</Link>
+      <Button asChild variant="outline">
+        <Link href={recoveryRequestHref(recovering ? 'session-signin' : 'signin')}>
+          {messages.signinRecovery}
+        </Link>
       </Button>
       <Button asChild variant="link">
         <Link href="/signup">{messages.signup}</Link>

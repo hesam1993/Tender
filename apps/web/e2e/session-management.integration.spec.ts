@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '../../../packages/database/dist/index.js';
+import { messages } from '../src/locales/fa-IR';
 const origin = 'http://127.0.0.1:3000';
 async function database() {
   if (!process.env.TEST_DATABASE_URL || !process.env.TENDER_E2E_SCHEMA_FILE)
@@ -92,8 +93,23 @@ test('real session inventory, explicit other-session confirmation, immediate rev
     await expect(page.getByText('نشست انتخاب‌شده پایان یافت.', { exact: true })).toBeVisible();
     expect((await remote.get('/api/v1/auth/current-session')).status()).toBe(401);
     await expect(page.getByText('نشست فعال دیگری ندارید.', { exact: true })).toBeVisible();
+    let releaseSignOut!: () => void;
+    const signOutGate = new Promise<void>((resolve) => {
+      releaseSignOut = resolve;
+    });
+    await page.route('**/api/v1/auth/sign-out', async (route) => {
+      await signOutGate;
+      await route.continue();
+    });
     await page.getByRole('button', { name: 'خروج از این نشست', exact: true }).click();
     await page.getByRole('button', { name: 'تأیید', exact: true }).click();
+    try {
+      await expect(
+        page.getByRole('button', { name: messages.backAccount, exact: true }),
+      ).toBeDisabled();
+    } finally {
+      releaseSignOut();
+    }
     await expect(page).toHaveURL('/signin');
     expect((await page.request.get('/api/v1/auth/current-session')).status()).toBe(401);
     expect(errors).toEqual([]);

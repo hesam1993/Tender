@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { messages } from '../src/locales/fa-IR';
 const a = 'A'.repeat(43),
   b = 'B'.repeat(43);
 const submit = 'ذخیرهٔ رمز عبور تازه';
@@ -53,10 +54,15 @@ test('reset policy/confirmation, password managers, show-hide, duplicate protect
   await page.getByRole('button', { name: submit }).click();
   await expect(input).toHaveValue('');
   await expect(input).toBeDisabled();
+  await expect(page.getByRole('button', { name: messages.authBack, exact: true })).toBeDisabled();
   await page.locator('form').dispatchEvent('submit');
   await expect.poll(() => calls).toBe(1);
   release();
   await expect(page.getByRole('status')).toContainText('رمز عبور تغییر کرد');
+  await expect(page.getByRole('link', { name: messages.authBack, exact: true })).toHaveAttribute(
+    'href',
+    '/signin',
+  );
   await expect(page.locator('input[type=password]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'ورود', exact: true })).toHaveAttribute(
     'href',
@@ -80,12 +86,18 @@ test('fragment replacement rejects stale inspections, no-token navigation/reload
       await route.fulfill({ status: 202, json: { valid: false } }).catch(() => {});
     } else await route.fulfill({ status: 202, json: { valid: true } });
   });
-  await page.goto('/password/reset#' + a);
+  await page.goto('/password/reset?from=signup#' + a);
   await expect(page.getByRole('status')).toContainText('در حال بررسی');
+  await expect(page.getByRole('button', { name: messages.authBack, exact: true })).toBeDisabled();
+  await expect(page).toHaveURL('/password/reset');
   await page.evaluate((proof) => {
     location.hash = proof;
   }, b);
   await expect(page.getByLabel('رمز عبور تازه', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: messages.authBack, exact: true })).toHaveAttribute(
+    'href',
+    '/signin',
+  );
   release();
   await fill(page);
   await page.screenshot({

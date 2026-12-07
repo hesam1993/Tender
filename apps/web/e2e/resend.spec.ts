@@ -59,7 +59,7 @@ test('verification-error recovery reaches the working form, preserves email afte
   await page.getByRole('link', { name: 'درخواست ایمیل تازه' }).click();
   await expect(page).toHaveURL('/verification-request');
   await expect(page.getByText(help, { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
+  await expect(page.locator('a[href="/signin?from=verification"]')).toHaveCount(1);
   const email = page.getByLabel('ایمیل', { exact: true });
   await email.fill('recover@example.test');
   const submit = page.getByRole('button', { name: 'درخواست ایمیل تازه', exact: true });

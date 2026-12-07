@@ -26,7 +26,7 @@ export function WelcomeLayout({
           )}
         </div>
         <Button asChild variant="ghost">
-          <Link href="/signin">{messages.signin}</Link>
+          <Link href={linkHome ? '/signin?from=signup' : '/signin'}>{messages.signin}</Link>
         </Button>
       </header>
 
