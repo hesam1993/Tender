@@ -17,10 +17,10 @@ const buttonVariants = cva(
         link: 'text-foreground underline-offset-4 hover:underline',
       },
       size: {
-        default: 'min-h-12 px-6 py-3 has-[>svg]:px-3',
+        default: 'min-h-control px-6 py-3 has-[>svg]:px-3',
         xs: "h-6 gap-1 rounded-lg px-2 text-xs font-semibold has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: 'h-8 gap-1.5 rounded-lg px-3 has-[>svg]:px-2.5',
-        lg: 'h-12 rounded-lg px-6 has-[>svg]:px-4',
+        lg: 'h-control rounded-lg px-6 has-[>svg]:px-4',
         icon: 'size-12',
         'icon-xs': "size-6 rounded-lg [&_svg:not([class*='size-'])]:size-3",
         'icon-sm': 'size-8',
