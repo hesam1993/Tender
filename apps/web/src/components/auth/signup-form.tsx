@@ -9,7 +9,7 @@ import { useRetryCountdown } from '@/hooks/use-retry-countdown';
 import { useEmailConfirmation } from '@/hooks/use-email-confirmation';
 import { retryAfterSeconds } from '@/lib/retry-after';
 import { recoveryRequestHref, signinEntryHref } from '@/lib/auth-navigation';
-import { requestSignupEmail } from '@/lib/auth-client';
+import { requestSignupEmail, type SignupEmailRequest } from '@/lib/auth-client';
 import { RetryCountdown } from './retry-countdown';
 import { EmailRequestConfirmation } from './email-request-confirmation';
 import { VerificationMailHelp } from './verification-mail-help';
@@ -59,19 +59,16 @@ export function SignupForm() {
       else password.current?.focus();
       return;
     }
-    await request('sign-up', parsed.data);
+    await request({ path: 'sign-up', data: parsed.data });
   }
-  async function request(
-    path: Parameters<typeof requestSignupEmail>[0],
-    body: Parameters<typeof requestSignupEmail>[1],
-  ) {
+  async function request(input: SignupEmailRequest) {
     if (busy.current || retry.remaining > 0) return;
     busy.current = true;
     setPending(true);
     setFields({});
     setMessage('');
     try {
-      const result = await requestSignupEmail(path, body);
+      const result = await requestSignupEmail(input);
       switch (result.status) {
         case 'accepted':
         case 'rate-limited':
@@ -128,14 +125,14 @@ export function SignupForm() {
           <Button
             type="button"
             disabled={pending || retry.remaining > 0}
-            onClick={() => void request('verification-requests', { email })}
+            onClick={() => void request({ path: 'verification-requests', data: { email } })}
           >
             {pending ? messages.sending : messages.resendVerification}
           </Button>
           <RetryCountdown seconds={retry.remaining} />
           {feedback}
           <Button asChild variant="outline">
-            <Link href={signinEntryHref('signup')}>{messages.signin}</Link>
+            <Link href="/signin">{messages.signin}</Link>
           </Button>
         </EmailRequestConfirmation>
       </FocusedAuthLayout>

@@ -46,8 +46,8 @@ async function login(page: Page, email: string, password = 'Abcdef1!') {
 }
 async function recovery(page: Page, db: ReturnType<typeof createDatabase>, email: string) {
   await page.goto('/password/reset');
-  await page.getByLabel('ایمیل', { exact: true }).fill(email);
-  await page.getByRole('button', { name: 'درخواست ایمیل بازیابی', exact: true }).click();
+  await page.getByLabel(messages.email, { exact: true }).fill(email);
+  await page.getByRole('button', { name: messages.requestRecoveryEmail, exact: true }).click();
   await expect(page.getByText(messages.recoveryAccepted, { exact: true })).toBeVisible();
   const mail: { to: string; text: string }[] = [];
   while (

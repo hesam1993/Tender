@@ -1,8 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { authAccepted } from '@tender/contracts';
 import { messages } from '../src/locales/fa-IR';
-const help =
-  'صندوق ورودی و پوشهٔ هرزنامه را بررسی کنید. فقط جدیدترین پیوند تأیید معتبر است؛ ایمیل قدیمی ممکن است دیرتر برسد.';
 
 test('signup verification request offers real resend help, pending protection and accepted countdown reset', async ({
   page,
@@ -25,22 +23,34 @@ test('signup verification request offers real resend help, pending protection an
   const now = new Date('2026-11-12T12:00:00Z');
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
-  await page.getByLabel('ایمیل', { exact: true }).fill('known@example.test');
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
-  await expect(page.getByText(help, { exact: true })).toBeVisible();
-  const resend = page.getByRole('button', { name: 'درخواست دوبارهٔ ایمیل تأیید' });
+  const email = page.getByLabel(messages.email, { exact: true });
+  const password = page.getByLabel(messages.password, { exact: true });
+  const signup = page.getByRole('button', { name: messages.signup, exact: true });
+  await email.fill('known@example.test');
+  await password.fill('Abcdef1!');
+  await signup.click();
+  await expect(page.getByText(messages.verificationMailHelp, { exact: true })).toBeVisible();
+  const resend = page.getByRole('button', { name: messages.resendVerification });
   await expect(resend).toBeDisabled();
   await page.clock.fastForward(60000);
   await resend.click();
-  await expect(page.getByRole('button', { name: 'در حال ارسال…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: messages.sending })).toBeDisabled();
   expect(requests).toBe(1);
   release();
-  await expect(page.getByRole('timer')).toContainText('۶۰');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(60));
   await expect(resend).toBeDisabled();
+  await expect(page.getByRole('status')).toContainText(messages.verificationResendAccepted);
   await page.reload();
-  await expect(page.getByLabel(messages.email, { exact: true })).toBeEmpty();
+  await expect(email).toBeEmpty();
   await expect(page.getByRole('heading', { name: messages.checkEmail, level: 1 })).toHaveCount(0);
+  await email.fill('known@example.test');
+  await password.fill('Abcdef1!');
+  await signup.click();
+  await expect(page.getByRole('heading', { name: messages.checkEmail, level: 1 })).toBeFocused();
+  await page.getByRole('link', { name: messages.signin, exact: true }).click();
+  await expect(page).toHaveURL('/signin');
+  await page.getByRole('link', { name: messages.authBack, exact: true }).click();
+  await expect(page).toHaveURL('/');
 });
 
 test('verification-error recovery reaches the working form, preserves email after failure and permits retry', async ({
@@ -57,12 +67,12 @@ test('verification-error recovery reaches the working form, preserves email afte
       : route.fulfill({ status: 202, json: { ...authAccepted, retryAfter: 60 } });
   });
   await page.goto('/verify-email#' + 'A'.repeat(43));
-  await expect(page.getByText(help, { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.verificationMailHelp, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'ادامه و تأیید ایمیل' }).click();
-  await expect(page.getByText(help, { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.verificationMailHelp, { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'درخواست ایمیل تازه' }).click();
   await expect(page).toHaveURL('/verification-request');
-  await expect(page.getByText(help, { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.verificationMailHelp, { exact: true })).toBeVisible();
   await expect(page.locator('a[href="/signin?from=verification"]')).toHaveCount(1);
   const email = page.getByLabel('ایمیل', { exact: true });
   await email.fill('recover@example.test');

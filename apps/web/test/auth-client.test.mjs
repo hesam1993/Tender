@@ -23,11 +23,13 @@ test('signup needs an accepted response and resend retains authoritative retry m
   const fetch = t.mock.method(globalThis, 'fetch', async () =>
     Response.json({ status: 'unavailable' }, { status: 200 }),
   );
-  assert.deepEqual(await requestSignupEmail('sign-up', signup), { status: 'connection-failed' });
+  assert.deepEqual(await requestSignupEmail({ path: 'sign-up', data: signup }), {
+    status: 'connection-failed',
+  });
   fetch.mock.mockImplementation(async () =>
     Response.json({ status: 'accepted', message: '' }, { status: 202 }),
   );
-  assert.deepEqual(await requestSignupEmail('sign-up', signup), {
+  assert.deepEqual(await requestSignupEmail({ path: 'sign-up', data: signup }), {
     status: 'accepted',
     retryAfter: undefined,
     retryAfterHeader: null,
@@ -35,11 +37,14 @@ test('signup needs an accepted response and resend retains authoritative retry m
   fetch.mock.mockImplementation(async () =>
     Response.json({ retryAfter: 240 }, { status: 429, headers: { 'Retry-After': '300' } }),
   );
-  assert.deepEqual(await requestSignupEmail('verification-requests', { email: signup.email }), {
-    status: 'rate-limited',
-    retryAfter: 240,
-    retryAfterHeader: '300',
-  });
+  assert.deepEqual(
+    await requestSignupEmail({ path: 'verification-requests', data: { email: signup.email } }),
+    {
+      status: 'rate-limited',
+      retryAfter: 240,
+      retryAfterHeader: '300',
+    },
+  );
 });
 
 test('password recovery distinguishes server rejection, malformed data, and network failures', async (t) => {

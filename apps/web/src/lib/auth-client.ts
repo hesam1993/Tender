@@ -48,10 +48,11 @@ async function requestAuthEmail(path: string, data: object): Promise<EmailReques
   }
 }
 
-export function requestSignupEmail(
-  path: 'sign-up' | 'verification-requests',
-  data: { email: string; password?: string },
-) {
+export type SignupEmailRequest =
+  | { path: 'sign-up'; data: { email: string; password: string } }
+  | { path: 'verification-requests'; data: { email: string; password?: never } };
+
+export function requestSignupEmail({ path, data }: SignupEmailRequest) {
   return requestAuthEmail(path, data);
 }
 

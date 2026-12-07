@@ -177,10 +177,10 @@ test('signup confirmation takes focus and keeps resend feedback and its countdow
   const clockTime = new Date('2026-11-12T12:00:00Z');
   await page.clock.install({ time: clockTime });
   await page.clock.pauseAt(clockTime);
-  await page.getByLabel('ایمیل', { exact: true }).fill('accepted@example.test');
-  await page.getByLabel('رمز عبور', { exact: true }).fill('Abcdef1!');
-  await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'در حال ارسال…' })).toBeDisabled();
+  await page.getByLabel(messages.email, { exact: true }).fill('accepted@example.test');
+  await page.getByLabel(messages.password, { exact: true }).fill('Abcdef1!');
+  await page.getByRole('button', { name: messages.signup, exact: true }).click();
+  await expect(page.getByRole('button', { name: messages.sending })).toBeDisabled();
   release();
   const confirmation = page.getByRole('heading', { name: messages.checkEmail, level: 1 });
   await expect(confirmation).toBeFocused();
@@ -192,15 +192,15 @@ test('signup confirmation takes focus and keeps resend feedback and its countdow
   await expect(page.getByText('accepted@example.test', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: messages.signin, exact: true })).toHaveAttribute(
     'href',
-    '/signin?from=signup',
+    '/signin',
   );
   await page.screenshot({ path: info.outputPath('signup-confirmation.png'), fullPage: true });
   expect(calls).toBe(1);
-  const resend = page.getByRole('button', { name: 'درخواست دوبارهٔ ایمیل تأیید' });
+  const resend = page.getByRole('button', { name: messages.resendVerification });
   await expect(resend).toBeDisabled();
-  await expect(page.getByRole('timer')).toContainText('۶۰');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(60));
   await page.clock.runFor(1000);
-  await expect(page.getByRole('timer')).toContainText('۵۹');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(59));
   await page.clock.fastForward(59000);
   await expect(resend).toBeEnabled();
   await resend.click();
@@ -208,10 +208,10 @@ test('signup confirmation takes focus and keeps resend feedback and its countdow
   await expect(confirmation).toBeVisible();
   await expect(page.getByText('accepted@example.test', { exact: true })).toBeVisible();
   await resend.click();
-  await expect(page.getByRole('timer')).toContainText('۶۰');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(60));
   await expect(resend).toBeDisabled();
   await page.clock.runFor(1000);
-  await expect(page.getByRole('timer')).toContainText('۵۹');
+  await expect(page.getByRole('timer')).toContainText(messages.retryCountdown(59));
   await page.getByRole('button', { name: messages.authBack, exact: true }).click();
   const email = page.getByLabel(messages.email, { exact: true });
   await expect(email).toBeFocused();
