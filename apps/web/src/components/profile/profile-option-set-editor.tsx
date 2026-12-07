@@ -172,7 +172,7 @@ export function ProfileOptionSetEditor<Option extends string>({
                         ref={index === 0 ? firstOption : undefined}
                         id={optionId}
                         type="checkbox"
-                        className="size-5 shrink-0 accent-court focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="size-5 shrink-0 accent-selection focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         aria-invalid={invalid || undefined}
                         aria-describedby={invalid ? `${id}-error` : undefined}
                         checked={draft.options.includes(option)}

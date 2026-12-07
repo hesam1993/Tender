@@ -59,6 +59,11 @@ test('players retry lookups, confirm city changes, and repair an unavailable cit
   const neighborhood = editor.getByLabel(messages.profileLocationNeighborhood, { exact: true });
   await edit.click();
   await expect(neighborhood).toBeDisabled();
+  await expect(neighborhood).toHaveCSS('opacity', '0.5');
+  for (const select of [city, neighborhood]) {
+    await expect(select).toHaveCSS('height', '48px');
+    await expect(select).toHaveCSS('border-top-right-radius', '8px');
+  }
   await expect(city.locator('option[value^="ir-"]')).toHaveCount(5);
   await expect(
     editor.getByRole('link', { name: messages.profileLocationAttribution }),

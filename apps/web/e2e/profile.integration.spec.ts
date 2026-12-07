@@ -159,8 +159,15 @@ test('playing level keeps the draft on save failure and conflict and discards it
 
   await edit.click();
   await expect(level).toBeFocused();
+  await expect(level).toHaveCSS('height', '48px');
+  await expect(level).toHaveCSS('border-top-right-radius', '8px');
   await expect(level).toHaveValue('');
   await expect(save).toBeDisabled();
+  await level.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(level).toBeFocused();
+  await expect(level).toHaveCSS('outline-color', 'rgb(35, 91, 67)');
+  await expect(level).toHaveCSS('outline-width', '2px');
   await expect(level.getByRole('option')).toHaveText([
     messages.profilePlayingLevelChoose,
     ...Object.values(messages.profilePlayingLevelOptions),
@@ -229,7 +236,7 @@ test('playing goals are selectable by keyboard and touch, saved explicitly, and 
   page,
   baseURL,
   isMobile,
-}) => {
+}, info) => {
   await signInNewPlayer(page, baseURL);
   const editor = page.getByRole('region', { name: messages.profilePlayingGoals });
   const edit = editor.getByRole('button', { name: messages.profilePlayingGoalsEdit });
@@ -251,14 +258,49 @@ test('playing goals are selectable by keyboard and touch, saved explicitly, and 
   await edit.click();
   await expect(editor.getByRole('checkbox')).toHaveCount(4);
   await expect(editor.getByRole('checkbox', { checked: true })).toHaveCount(0);
-  await save.click();
+  await save.press('Enter');
   await expect(editor.getByRole('alert')).toHaveText(messages.profilePlayingGoalsRequired);
   await expect(friendly).toBeFocused();
+  await expect(friendly).toHaveAttribute('aria-invalid', 'true');
+  await expect(friendly).toHaveCSS('outline-color', 'rgb(35, 91, 67)');
+  await expect(friendly).toHaveCSS('outline-width', '2px');
+  const friendlyRow = editor.locator('[data-slot=field]').filter({
+    has: page.getByRole('checkbox', {
+      name: messages.profilePlayingGoalsOptions.friendly_practice,
+    }),
+  });
+  await expect(friendlyRow).toHaveCSS('background-color', 'rgb(254, 243, 242)');
+  await expect(friendlyRow).toHaveCSS('outline-color', 'rgb(180, 35, 24)');
   await friendly.press('Space');
+  await expect(friendly).toBeChecked();
+  await expect(friendly).toHaveCSS('accent-color', 'rgb(22, 61, 48)');
+  await expect(friendly).not.toHaveAttribute('aria-invalid', 'true');
   if (isMobile) await doubles.tap();
   else await doubles.check();
+  await editor.screenshot({ path: info.outputPath('playing-goals-selected.png') });
   await expect(editor.getByText(messages.profilePlayingGoalsUnset, { exact: true })).toBeVisible();
-  await save.click();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    `**${profilePath}/playing-goals`,
+    async (route) => {
+      await gate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await save.click();
+    await expect(friendly).toBeDisabled();
+    await expect(friendly).toBeChecked();
+    await expect(doubles).toBeDisabled();
+    await expect(doubles).toBeChecked();
+    await editor.screenshot({ path: info.outputPath('playing-goals-disabled.png') });
+  } finally {
+    release();
+  }
   await expect(saved).toBeVisible();
   await expect(edit).toBeFocused();
   await expect(selectedSummary).toBeVisible();
@@ -398,6 +440,8 @@ test.describe('daily availability', () => {
     if (isMobile) await evening.tap();
     else await evening.check();
     await morning.press('Space');
+    await expect(morning).toBeChecked();
+    await expect(morning).toHaveCSS('accent-color', 'rgb(22, 61, 48)');
     await save.click();
     await expect(saved).toContainText(messages.profileWeeklyAvailabilityOptions.morning.hours);
     await expect(saved).toContainText(messages.profileWeeklyAvailabilityOptions.evening.hours);
