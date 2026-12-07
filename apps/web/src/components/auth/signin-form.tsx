@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
@@ -21,15 +21,22 @@ import { retryAfterSeconds } from '@/lib/retry-after';
 import { announceSessionChange } from '@/lib/session-lifecycle';
 import { signOutCoordinator, SignOutBlocked } from '@/lib/sign-out-coordinator';
 import { SignOutNotice, useSignOutStatus } from './sign-out-lifecycle';
+import { FocusedAuthHeader } from './focused-auth-header';
 
-export function SigninForm() {
-  const [recovering, setRecovering] = useState(false);
-  useEffect(() => {
-    setRecovering(new URLSearchParams(window.location.search).get('reason') === 'session');
-  }, []);
+export function SigninForm({
+  backHref,
+  recoveryHref,
+  recovering,
+}: {
+  backHref: string;
+  recoveryHref: string;
+  recovering: boolean;
+}) {
   const [email, setEmail] = useState('');
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
+  const [navigating, startNavigation] = useTransition();
+  const submitting = pending || navigating;
   const [message, setMessage] = useState('');
   const [invalid, setInvalid] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
@@ -42,7 +49,7 @@ export function SigninForm() {
   const locked = ['checking', 'pending', 'storage-error'].includes(signOutStatus);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy.current || retry.remaining > 0 || locked) return;
+    if (busy.current || navigating || retry.remaining > 0 || locked) return;
     const parsed = authEmailSchema.safeParse({ email });
     if (!parsed.success) {
       setInvalid(true);
@@ -93,7 +100,8 @@ export function SigninForm() {
         return;
       }
       announceSessionChange();
-      router.replace(allowedReturnTarget(result.destination, window.location.origin));
+      const destination = allowedReturnTarget(result.destination, window.location.origin);
+      startNavigation(() => router.replace(destination));
     } catch (error) {
       if (!(error instanceof SignOutBlocked)) setMessage(messages.connectionFailed);
     } finally {
@@ -105,14 +113,18 @@ export function SigninForm() {
   }
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-3xl font-semibold">{messages.signinTitle}</h1>
+      <FocusedAuthHeader title={messages.signin} backHref={backHref} busy={submitting} />
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold">{messages.signinTitle}</h1>
+        <p className="text-sm text-muted-foreground">{messages.signinHelp}</p>
+      </div>
       <SignOutNotice />
       {recovering && !locked ? (
         <p className="leading-8 text-muted-foreground">{messages.sessionRecovery}</p>
       ) : null}
-      <form noValidate onSubmit={submit} aria-busy={pending}>
+      <form noValidate onSubmit={submit} aria-busy={submitting}>
         <FieldGroup>
-          <Field data-invalid={invalid} data-disabled={pending || locked}>
+          <Field data-invalid={invalid} data-disabled={submitting || locked}>
             <FieldLabel htmlFor="email">{messages.email}</FieldLabel>
             <Input
               ref={emailInput}
@@ -122,7 +134,7 @@ export function SigninForm() {
               dir="ltr"
               autoComplete="username"
               required
-              disabled={pending || locked}
+              disabled={submitting || locked}
               value={email}
               aria-invalid={invalid}
               aria-describedby={invalid ? 'email-error' : undefined}
@@ -135,9 +147,9 @@ export function SigninForm() {
             />
             {invalid ? <FieldError id="email-error">{messages.invalidEmail}</FieldError> : null}
           </Field>
-          <Field data-disabled={pending || locked}>
+          <Field data-disabled={submitting || locked}>
             <FieldLabel htmlFor="password">{messages.password}</FieldLabel>
-            <InputGroup data-disabled={pending || locked}>
+            <InputGroup data-disabled={submitting || locked}>
               <InputGroupInput
                 ref={password}
                 id="password"
@@ -146,12 +158,12 @@ export function SigninForm() {
                 dir="ltr"
                 autoComplete="current-password"
                 required
-                disabled={pending || locked}
+                disabled={submitting || locked}
               />
               <InputGroupAddon align="inline-end">
                 <InputGroupButton
                   size="icon-sm"
-                  disabled={pending || locked}
+                  disabled={submitting || locked}
                   onClick={() => setVisible((value) => !value)}
                   aria-label={visible ? messages.hidePassword : messages.showPassword}
                   aria-controls="password"
@@ -162,8 +174,8 @@ export function SigninForm() {
               </InputGroupAddon>
             </InputGroup>
           </Field>
-          <Button type="submit" disabled={pending || locked || retry.remaining > 0}>
-            {pending ? messages.signingIn : messages.signin}
+          <Button type="submit" disabled={submitting || locked || retry.remaining > 0}>
+            {submitting ? messages.signingIn : messages.signin}
           </Button>
         </FieldGroup>
       </form>
@@ -180,8 +192,8 @@ export function SigninForm() {
           <Link href="/verification-request">{messages.requestVerification}</Link>
         </Button>
       ) : null}
-      <Button asChild variant="link">
-        <Link href="/password/reset">{messages.requestRecovery}</Link>
+      <Button asChild variant="outline">
+        <Link href={recoveryHref}>{messages.signinRecovery}</Link>
       </Button>
       <Button asChild variant="link">
         <Link href="/signup">{messages.signup}</Link>

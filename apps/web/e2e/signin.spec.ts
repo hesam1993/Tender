@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { messages } from '../src/locales/fa-IR';
 let logoutIdentity = { userId: 'actor', sessionId: 'session-actor' };
 const account = (id = 'actor', email = 'actor@example.test') => {
   logoutIdentity = { userId: id, sessionId: `session-${id}` };
@@ -63,8 +64,28 @@ test('sign-in validates, prevents repeats, clears passwords and uses the safe ac
   await expect(password).toHaveAttribute('type', 'text');
   await submit.click();
   await expect(page.getByRole('button', { name: 'در حال ورود…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: messages.authBack, exact: true })).toBeDisabled();
   await expect.poll(() => calls).toBe(1);
-  release();
+  let releaseAccount!: () => void;
+  const accountGate = new Promise<void>((resolve) => {
+    releaseAccount = resolve;
+  });
+  let accountRequested = false;
+  await page.route('**/account?*', async (route) => {
+    accountRequested = true;
+    await accountGate;
+    await route.continue();
+  });
+  try {
+    release();
+    await expect.poll(() => accountRequested).toBe(true);
+    await expect(
+      page.getByRole('button', { name: messages.signingIn, exact: true }),
+    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: messages.authBack, exact: true })).toBeDisabled();
+  } finally {
+    releaseAccount();
+  }
   await expect(page).toHaveURL('/account');
   await expect(page.getByRole('heading', { name: 'حساب شما' })).toBeVisible();
   await expect(page.getByText('actor@example.test', { exact: true })).toBeVisible();

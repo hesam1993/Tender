@@ -1,8 +1,12 @@
 import { SigninForm } from '@/components/auth/signin-form';
-export default function SigninPage() {
+import { FocusedAuthLayout } from '@/components/auth/focused-auth-header';
+import { signinNavigation } from '@/lib/auth-navigation';
+
+export default async function SigninPage({ searchParams }: PageProps<'/signin'>) {
+  const { from, reason } = await searchParams;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-6 py-12">
-      <SigninForm />
-    </main>
+    <FocusedAuthLayout>
+      <SigninForm {...signinNavigation(from, reason)} />
+    </FocusedAuthLayout>
   );
 }

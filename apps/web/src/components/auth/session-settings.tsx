@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type {
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { messages } from '@/locales/fa-IR';
 import { SignOutNotice } from './sign-out-lifecycle';
+import { FocusedAuthHeader } from './focused-auth-header';
 import {
   loadCurrentAccount,
   listManagedSessions,
@@ -42,6 +43,8 @@ export function SessionSettings() {
     'loading' | 'ready' | 'unavailable' | 'unauthorized' | 'locked' | 'submitting'
   >('loading');
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [navigating, startNavigation] = useTransition();
   const [message, setMessage] = useState('');
   const [cursor, setCursor] = useState<string | undefined>();
   const epoch = useRef(0),
@@ -112,8 +115,9 @@ export function SessionSettings() {
     const generation = epoch.current;
     try {
       if (selected.mode === 'current') {
+        setSigningOut(true);
         await signOutCoordinator.begin(actor);
-        router.replace('/signin');
+        startNavigation(() => router.replace('/signin'));
         return;
       }
       const target: SessionRevocation =
@@ -143,6 +147,7 @@ export function SessionSettings() {
         );
     } finally {
       busy.current = false;
+      if (selected.mode === 'current') setSigningOut(false);
     }
   }
   useEffect(() => {
@@ -224,7 +229,13 @@ export function SessionSettings() {
   }
   return (
     <>
-      <h1 className="text-3xl font-semibold">{messages.sessionSettings}</h1>
+      <FocusedAuthHeader
+        title={messages.sessionSettings}
+        backHref="/account"
+        backLabel={messages.backAccount}
+        busy={signingOut || navigating}
+        mainHeading
+      />
       <p className="leading-8 text-muted-foreground">{messages.sessionsHelp}</p>
       <p className="text-sm leading-7 text-muted-foreground">{messages.sessionsActivityHelp}</p>
       <SignOutNotice />
@@ -319,9 +330,6 @@ export function SessionSettings() {
           <Link href="/signin">{messages.signin}</Link>
         </Button>
       ) : null}
-      <Button asChild variant="outline">
-        <Link href="/account">{messages.backAccount}</Link>
-      </Button>
     </>
   );
 }

@@ -41,7 +41,7 @@ test('welcome and signup share the RTL public layout and working entry actions',
   await expect(page.getByText(messages.welcomeTagline, { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: messages.requestRecovery })).toHaveAttribute(
     'href',
-    '/password/reset',
+    '/password/reset?from=welcome',
   );
   await expect(page.getByRole('textbox', { name: messages.email })).toHaveCount(0);
   await expect(welcomeAction).toBeVisible();
@@ -59,11 +59,11 @@ test('welcome and signup share the RTL public layout and working entry actions',
   await expect(page.getByRole('heading', { name: messages.signupTitle, level: 2 })).toBeVisible();
   await expect(page.getByRole('link', { name: messages.signupReturningMember })).toHaveAttribute(
     'href',
-    '/signin',
+    '/signin?from=signup',
   );
   await expect(page.getByRole('link', { name: messages.requestRecovery })).toHaveAttribute(
     'href',
-    '/password/reset',
+    '/password/reset?from=signup',
   );
   await expect(page.getByRole('link', { name: messages.requestVerification })).toHaveAttribute(
     'href',
@@ -88,7 +88,7 @@ test('Persian signup validates fields, focuses errors and toggles password visib
   await expect(page.locator('html')).toHaveAttribute('lang', 'fa-IR');
   await expect(page.getByRole('heading', { name: messages.signupTitle })).toBeVisible();
   await expect(page.getByText(guidance, { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(2);
+  await expect(page.locator('a[href="/signin?from=signup"]')).toHaveCount(2);
   await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
   await expect(page.locator('#email-error')).toBeVisible();
   await expect(page.locator('#email')).toHaveCSS('border-color', 'rgb(180, 35, 24)');

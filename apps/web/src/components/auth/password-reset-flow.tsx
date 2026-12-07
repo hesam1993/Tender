@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/input-group';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PasswordRecoveryForm } from './password-recovery-form';
+import { FocusedAuthHeader } from './focused-auth-header';
+import { recoveryNavigation } from '@/lib/auth-navigation';
 import { signOutCoordinator } from '@/lib/sign-out-coordinator';
 import { ResetCommittedLocallyBlocked } from '@/lib/sign-out-machine';
 type View = 'request' | 'checking' | 'ready' | 'submitting' | 'success' | 'invalid' | 'unavailable';
@@ -35,6 +37,7 @@ function post(path: string, body: unknown, signal?: AbortSignal) {
 }
 export function PasswordResetFlow() {
   const [view, setView] = useState<View>('checking');
+  const [backHref, setBackHref] = useState('/signin');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [visible, setVisible] = useState(false);
@@ -90,8 +93,12 @@ export function PasswordResetFlow() {
       if (event instanceof HashChangeEvent && event.newURL === capturedUrl) return;
       capturedUrl = window.location.href;
       const fragment = window.location.hash.slice(1);
+      const { href, backHref } = recoveryNavigation(window.location.search, Boolean(fragment));
       discard();
-      window.history.replaceState(window.history.state, '', window.location.pathname);
+      setBackHref(backHref);
+      if (href !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+        window.history.replaceState(window.history.state, '', href);
+      }
       if (!fragment) return;
       const parsed = emailVerificationTokenSchema.safeParse(fragment);
       if (!parsed.success) {
@@ -191,15 +198,24 @@ export function PasswordResetFlow() {
       setInFlight(false);
     }
   }
+  const header = (
+    <FocusedAuthHeader
+      title={messages.recoveryTitle}
+      backHref={backHref}
+      busy={view === 'checking' || view === 'submitting' || inFlight}
+    />
+  );
   if (view === 'request')
     return (
-      <>
+      <section className="flex flex-col gap-6">
+        {header}
         <p className="text-sm leading-7 text-muted-foreground">{messages.resetReopen}</p>
         <PasswordRecoveryForm />
-      </>
+      </section>
     );
   return (
     <section className="flex flex-col gap-6">
+      {header}
       <h1 className="text-3xl font-semibold">{messages.resetTitle}</h1>
       <div role="status" aria-live="polite">
         <Alert role="presentation">

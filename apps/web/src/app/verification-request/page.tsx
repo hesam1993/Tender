@@ -3,6 +3,7 @@ import { messages } from '@/locales/fa-IR';
 
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { recoveryRequestHref, signinEntryHref } from '@/lib/auth-navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel, FieldGroup, FieldError } from '@/components/ui/field';
@@ -110,10 +111,10 @@ export default function VerificationRequestPage() {
       </div>
       <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
       <Button asChild variant="link">
-        <Link href="/password/reset">{messages.requestRecovery}</Link>
+        <Link href={recoveryRequestHref('verification')}>{messages.requestRecovery}</Link>
       </Button>
       <Button asChild variant="link">
-        <Link href="/signin">{messages.signin}</Link>
+        <Link href={signinEntryHref('verification')}>{messages.signin}</Link>
       </Button>
       <Link href="/signup" className="py-3 underline">
         {messages.signup}
