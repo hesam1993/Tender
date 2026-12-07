@@ -272,7 +272,7 @@ export const messages = {
   currentAccountGuidance:
     'پیوند تأیید، حساب واردشده را تغییر نمی‌دهد. برای ادامه، حساب فعلی دوباره بررسی می‌شود.',
   signupTitle: 'حساب خودت را بساز',
-  signupTagline: 'هم‌بازی بعدی‌ات را پیدا کن. هم‌سطح تو، نزدیک تو.',
+  signupReturningMember: 'حساب داری؟ وارد شو',
   email: 'ایمیل',
   password: 'رمز عبور',
   hidePassword: 'پنهان کردن رمز عبور',
@@ -289,7 +289,7 @@ export const messages = {
   retryCountdown: (seconds: number) =>
     `امکان درخواست دوباره تا ${seconds.toLocaleString('fa-IR')} ثانیهٔ دیگر.`,
   welcomeTitle: 'هم‌بازی بعدی‌ات را پیدا کن.',
-  welcomeTagline: 'هم‌سطح تو، نزدیک تو.',
+  welcomeTagline: 'نزدیک تو، هم‌سطح تو، در زمان مناسب.',
   requestFailed: 'درخواست انجام نشد. دوباره تلاش کنید.',
   connectionFailed: 'ارتباط برقرار نشد. دوباره تلاش کنید.',
   requestFreshEmail: 'درخواست ایمیل تازه',

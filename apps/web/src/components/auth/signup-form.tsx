@@ -95,14 +95,10 @@ export function SignupForm() {
     }
   }
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-3">
-        <p className="text-2xl font-bold">{messages.brand}</p>
-        <h1 className="text-3xl font-semibold">{messages.signupTitle}</h1>
-        <p className="text-muted-foreground">{messages.signupTagline}</p>
-      </header>
+    <section className="flex flex-col gap-4">
       {!accepted ? (
-        <form noValidate onSubmit={submit} aria-busy={pending}>
+        <form noValidate onSubmit={submit} aria-busy={pending} className="flex flex-col gap-4">
+          <h2 className="text-2xl font-semibold">{messages.signupTitle}</h2>
           <FieldGroup>
             <Field data-invalid={Boolean(fields.email)} data-disabled={pending}>
               <FieldLabel htmlFor="email">{messages.email}</FieldLabel>
@@ -197,22 +193,22 @@ export function SignupForm() {
         </div>
       )}
       <RetryCountdown seconds={retry.remaining} />
-      <div role="status" aria-live="polite">
+      <div role="status" aria-live="polite" className="empty:absolute">
         {message ? (
           <Alert role="presentation">
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         ) : null}
       </div>
+      <Button asChild variant="outline">
+        <Link href="/signin">{messages.signupReturningMember}</Link>
+      </Button>
       <Button asChild variant="link" className="self-start">
         <Link href="/verification-request">{messages.requestVerification}</Link>
       </Button>
       <p className="text-sm leading-7 text-muted-foreground">{messages.accountAccessGuidance}</p>
       <Button asChild variant="link">
         <Link href="/password/reset">{messages.requestRecovery}</Link>
-      </Button>
-      <Button asChild variant="link">
-        <Link href="/signin">{messages.signin}</Link>
       </Button>
     </section>
   );

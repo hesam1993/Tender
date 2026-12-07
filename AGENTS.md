@@ -3,6 +3,10 @@
 Read `codex.md` before implementing, reviewing, or changing project
 behavior. It contains the repository's engineering and workflow rules.
 
+For every story, start with the [application design board](designs/application/index.html)
+and its [layout and interaction specification](designs/application/layout.md).
+Follow the story design workflow in `codex.md`.
+
 ## Agent skills
 
 ### Issue tracker
@@ -20,8 +24,9 @@ feature/bug PRs; use merge commits for releases and main/develop synchronization
 Preserve synchronization merge ancestry and never rewrite shared branches.
 Every PR must include assignee, Tender Project, linked issue and development
 branch, scope, validation evidence, and risks. Verify metadata before reporting
-it ready. Read `docs/agents/issue-tracker.md` when creating or resuming tracked
-work or opening/updating a PR.
+it ready. After every verified PR merge, update the linked issue and Tender
+Project before reporting completion. Read `docs/agents/issue-tracker.md` when
+creating or resuming tracked work, opening or updating a PR, or recording a merge.
 
 ### Triage labels
 

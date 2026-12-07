@@ -1,7 +1,81 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { authAccepted } from '@tender/contracts';
+import { messages } from '../src/locales/fa-IR';
 const guidance =
   'اگر حساب تأییدشده دارید، وارد شوید. برای تکمیل تأیید ایمیل می‌توانید پیوند تازه درخواست کنید. برای دریافت راهنمای بازیابی رمز عبور می‌توانید درخواست بدهید.';
+
+test('welcome and signup share the RTL public layout and working entry actions', async ({
+  page,
+}, info) => {
+  const desktop = info.project.name === 'desktop';
+  if (desktop) await page.setViewportSize({ width: 1440, height: 960 });
+  const header = page.getByRole('banner');
+  const heading = page.getByRole('heading', { name: messages.welcomeTitle, level: 1 });
+  const court = page.locator('[data-slot="tennis-court"]');
+  const welcomeAction = page.getByRole('link', { name: messages.signup, exact: true });
+
+  async function expectCourtPlacement(control: Locator) {
+    await expect(court).toBeVisible();
+    await expect(court).toHaveAttribute('aria-hidden', 'true');
+    await expect(heading).toHaveCSS('font-size', desktop ? '64px' : '36px');
+    await expect(heading).toHaveCSS('line-height', desktop ? '70px' : '40px');
+    await expect(heading).toHaveCSS('font-weight', '600');
+    const headlineBox = (await heading.boundingBox())!;
+    const courtBox = (await court.boundingBox())!;
+    const controlBox = (await control.boundingBox())!;
+    if (desktop) {
+      expect(courtBox.x + courtBox.width).toBeLessThanOrEqual(headlineBox.x);
+      expect(courtBox.x + courtBox.width).toBeLessThanOrEqual(controlBox.x);
+    } else {
+      expect(headlineBox.y + headlineBox.height).toBeLessThan(courtBox.y);
+      expect(courtBox.y + courtBox.height).toBeLessThan(controlBox.y);
+    }
+  }
+
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fa-IR');
+  await expect(header.getByText(messages.brand, { exact: true })).toBeVisible();
+  await expect(header.getByRole('link', { name: messages.signin })).toBeVisible();
+  await expect(page.getByText(messages.accountAccessGuidance, { exact: true })).toBeVisible();
+  await expect(page.getByText(messages.welcomeTagline, { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: messages.requestRecovery })).toHaveAttribute(
+    'href',
+    '/password/reset',
+  );
+  await expect(page.getByRole('textbox', { name: messages.email })).toHaveCount(0);
+  await expect(welcomeAction).toBeVisible();
+  await expectCourtPlacement(welcomeAction);
+  await page.screenshot({ path: info.outputPath('tender-welcome.png'), fullPage: true });
+  await welcomeAction.click();
+  await expect(page).toHaveURL('/signup');
+  const email = page.getByRole('textbox', { name: messages.email });
+  await expect(email).toBeVisible();
+  await expect(email).toHaveAttribute('autocomplete', 'email');
+  await expect(page.getByLabel(messages.password, { exact: true })).toHaveAttribute(
+    'autocomplete',
+    'new-password',
+  );
+  await expect(page.getByRole('heading', { name: messages.signupTitle, level: 2 })).toBeVisible();
+  await expect(page.getByRole('link', { name: messages.signupReturningMember })).toHaveAttribute(
+    'href',
+    '/signin',
+  );
+  await expect(page.getByRole('link', { name: messages.requestRecovery })).toHaveAttribute(
+    'href',
+    '/password/reset',
+  );
+  await expect(page.getByRole('link', { name: messages.requestVerification })).toHaveAttribute(
+    'href',
+    '/verification-request',
+  );
+  await expectCourtPlacement(email);
+  await page.screenshot({ path: info.outputPath('tender-signup-layout.png'), fullPage: true });
+  await header.getByRole('link', { name: messages.brand }).click();
+  await expect(page).toHaveURL('/');
+  await header.getByRole('link', { name: messages.signin }).click();
+  await expect(page).toHaveURL('/signin');
+});
 
 test('Persian signup validates fields, focuses errors and toggles password visibility', async ({
   page,
@@ -12,9 +86,9 @@ test('Persian signup validates fields, focuses errors and toggles password visib
   await expect(page).toHaveTitle('تندر');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fa-IR');
-  await expect(page.getByRole('heading', { name: 'حساب خودت را بساز' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: messages.signupTitle })).toBeVisible();
   await expect(page.getByText(guidance, { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
+  await expect(page.locator('a[href="/signin"]')).toHaveCount(2);
   await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
   await expect(page.locator('#email-error')).toBeVisible();
   await expect(page.locator('#email')).toHaveCSS('border-color', 'rgb(180, 35, 24)');
@@ -175,17 +249,4 @@ test('resend respects longer server retry times and scopes the countdown to the 
   await page.clock.fastForward(3599000);
   await expect(submit).toBeEnabled();
   await expect(page.getByRole('timer')).toHaveCount(0);
-});
-
-test('welcome links to usable signup and offers the delivered authentication request entries', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await expect(page.getByRole('link', { name: 'ساخت حساب' })).toHaveAttribute('href', '/signup');
-  await expect(page.getByText(guidance, { exact: true })).toBeVisible();
-  await expect(page.locator('a[href="/signin"]')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'درخواست بازیابی رمز عبور' })).toHaveAttribute(
-    'href',
-    '/password/reset',
-  );
 });
