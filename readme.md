@@ -56,6 +56,8 @@ The worker example uses `NODE_ENV=development` and `AUTH_MAIL_TRANSPORT=console`
 
 The database listens on loopback port 5432 and uses a persistent Docker volume. `pnpm infra:down` stops it while retaining data. The PostGIS image runs with AMD64 emulation on Apple silicon.
 
+To try the tennis venue catalog locally, apply the migrations, build the shared packages, and run `NODE_ENV=development pnpm --filter @tender/api seed:venues`. The command uses the API's local database settings and can be run again without duplicating entries. The migrations contain no mock venues.
+
 ## Common commands
 
 ```sh

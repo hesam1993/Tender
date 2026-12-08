@@ -10,6 +10,7 @@ import {
   uuid,
   check,
   jsonb,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 const dates = () => ({
@@ -202,7 +203,32 @@ export const catalogNeighborhood = pgTable(
     searchKey: text('search_key').notNull(),
     retiredAt: timestamp('retired_at', { withTimezone: true }),
   },
-  (t) => [index('catalog_neighborhood_city_id_id').on(t.cityId, t.id)],
+  (t) => [uniqueIndex('catalog_neighborhood_city_id_id').on(t.cityId, t.id)],
+);
+
+export const catalogVenue = pgTable(
+  'catalog_venue',
+  {
+    id: text('id').primaryKey(),
+    cityId: text('city_id')
+      .notNull()
+      .references(() => catalogCity.id, { onDelete: 'restrict' }),
+    neighborhoodId: text('neighborhood_id'),
+    label: text('label').notNull(),
+    searchKey: text('search_key').notNull(),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.cityId, t.neighborhoodId],
+      foreignColumns: [catalogNeighborhood.cityId, catalogNeighborhood.id],
+      name: 'catalog_venue_city_neighborhood_fk',
+    }).onDelete('restrict'),
+    index('catalog_venue_city_neighborhood_idx').on(t.cityId, t.neighborhoodId),
+    index('catalog_venue_active_city_cursor_idx')
+      .on(t.cityId, sql`${t.id} COLLATE "C"`)
+      .where(sql`${t.retiredAt} IS NULL`),
+  ],
 );
 
 export const playerProfile = pgTable(

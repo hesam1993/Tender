@@ -8,6 +8,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
+    "seed:venues": "node --env-file-if-exists=.env scripts/seed-development-venues.mjs",
     "test": "pnpm --filter @tender/worker build && pnpm build && node --test test/*.test.mjs"
   },
   "dependencies": {
