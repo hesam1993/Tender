@@ -19,6 +19,7 @@ test('venue search accepts a structured neighborhood filter and bounded paginati
   );
   for (const invalid of [
     { neighborhoodId: ['first', 'second'] },
+    { q: '\0' },
     { limit: '31' },
     { city: 'تهران' },
   ])

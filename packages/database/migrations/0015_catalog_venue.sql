@@ -4,7 +4,10 @@ CREATE TABLE "catalog_venue" (
 	"neighborhood_id" text,
 	"label" text NOT NULL,
 	"search_key" text NOT NULL,
-	"retired_at" timestamp with time zone
+	"retired_at" timestamp with time zone,
+	CONSTRAINT "catalog_venue_id_format" CHECK ("catalog_venue"."id" COLLATE "C" ~ '^[a-z][a-z0-9-]{0,62}[a-z0-9]$'),
+	CONSTRAINT "catalog_venue_label_present" CHECK ("catalog_venue"."label" ~ '[^[:space:]]'),
+	CONSTRAINT "catalog_venue_search_key_present" CHECK ("catalog_venue"."search_key" <> '')
 );
 --> statement-breakpoint
 DROP INDEX "catalog_neighborhood_city_id_id";--> statement-breakpoint

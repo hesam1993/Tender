@@ -110,6 +110,7 @@ test('venue catalog lookup', { skip: !process.env.TEST_DATABASE_URL }, async (t)
       400,
     );
     assert.equal((await list('ir-tehran', { limit: '31' })).status, 400);
+    assert.equal((await list('ir-tehran', { q: '\0' })).status, 400);
     await assert.rejects(
       database.pool.query(
         `UPDATE catalog_venue SET neighborhood_id = 'ir-mashhad-n3575234091'
@@ -117,6 +118,20 @@ test('venue catalog lookup', { skip: !process.env.TEST_DATABASE_URL }, async (t)
       ),
       { code: '23503' },
     );
+    for (const [id, label, searchKey] of [
+      ['INVALID', 'باشگاه آزمایشی', 'باشگاهآزمایشی'],
+      ['mock-invalid-label', '  ', 'باشگاهآزمایشی'],
+      ['mock-invalid-search', 'باشگاه آزمایشی', ''],
+    ]) {
+      await assert.rejects(
+        database.pool.query(
+          `INSERT INTO catalog_venue (id, city_id, label, search_key)
+           VALUES ($1, 'ir-tehran', $2, $3)`,
+          [id, label, searchKey],
+        ),
+        { code: '23514' },
+      );
+    }
   });
 
   await t.test('historical lookup preserves labels without offering retired choices', async () => {

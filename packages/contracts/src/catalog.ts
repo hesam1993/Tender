@@ -70,6 +70,7 @@ export type CatalogLocation = z.infer<typeof catalogLocationSchema>;
 
 export const catalogVenueIdSchema = catalogCityIdSchema;
 export const venueCatalogQuerySchema = cityCatalogQuerySchema.extend({
+  q: cityCatalogQuerySchema.shape.q.refine((value) => !value?.includes('\0')),
   neighborhoodId: catalogCityIdSchema.optional(),
 });
 

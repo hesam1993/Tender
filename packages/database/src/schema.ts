@@ -219,6 +219,9 @@ export const catalogVenue = pgTable(
     retiredAt: timestamp('retired_at', { withTimezone: true }),
   },
   (t) => [
+    check('catalog_venue_id_format', sql`${t.id} COLLATE "C" ~ '^[a-z][a-z0-9-]{0,62}[a-z0-9]$'`),
+    check('catalog_venue_label_present', sql`${t.label} ~ '[^[:space:]]'`),
+    check('catalog_venue_search_key_present', sql`${t.searchKey} <> ''`),
     foreignKey({
       columns: [t.cityId, t.neighborhoodId],
       foreignColumns: [catalogNeighborhood.cityId, catalogNeighborhood.id],

@@ -1,5 +1,5 @@
 {
-  "id": "48e16a4d-d172-464e-8009-0887f368fcdb",
+  "id": "6b681b6e-1149-418f-8ca3-b1301cb6b019",
   "prevId": "70e5a348-d9c1-47d2-80a1-5cba326237b6",
   "version": "7",
   "dialect": "postgresql",
@@ -357,7 +357,20 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "catalog_venue_id_format": {
+          "name": "catalog_venue_id_format",
+          "value": "\"catalog_venue\".\"id\" COLLATE \"C\" ~ '^[a-z][a-z0-9-]{0,62}[a-z0-9]$'"
+        },
+        "catalog_venue_label_present": {
+          "name": "catalog_venue_label_present",
+          "value": "\"catalog_venue\".\"label\" ~ '[^[:space:]]'"
+        },
+        "catalog_venue_search_key_present": {
+          "name": "catalog_venue_search_key_present",
+          "value": "\"catalog_venue\".\"search_key\" <> ''"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.auth_email_link": {
