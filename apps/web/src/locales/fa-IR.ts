@@ -168,6 +168,7 @@ export const messages = {
   profilePlayingLevelChoose: 'یک گزینه را انتخاب کنید',
   profilePlayingLevelSave: 'ذخیرهٔ سطح بازی',
   profilePlayingLevelSaved: 'سطح بازی ذخیره شد.',
+  profilePlayingLevelSavedValue: (level: string) => `سطح بازی ذخیره‌شده: ${level}`,
   profilePlayingLevelUnset: 'هنوز سطح بازی ذخیره نشده است.',
   profilePlayingLevelConflict:
     'پروفایل تغییر کرده است. سطح ذخیره‌شده را بررسی کنید و دوباره ذخیره کنید.',
