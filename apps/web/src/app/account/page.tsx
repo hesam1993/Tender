@@ -26,13 +26,13 @@ import { ProfileWeeklyAvailabilityEditor } from '@/components/profile/profile-we
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 import { sessionRecoverySignin } from '@/lib/auth-navigation';
 
+type ObservedProfile = { sessionId: string; profile: PlayerProfile };
+
 export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
   const [profileSessionId, setProfileSessionId] = useState<string | null>(null);
-  const [profileState, setProfileState] = useState<{
-    sessionId: string;
-    profile: PlayerProfile;
-  } | null>(null);
+  const [profileState, setProfileState] = useState<ObservedProfile | null>(null);
+  const observedProfile = useRef<ObservedProfile | null>(null);
   const [relatedVersion, setRelatedVersion] = useState<{
     sessionId: string;
     from: number;
@@ -151,12 +151,19 @@ export default function AccountPage() {
   }, []);
   const profile = profileState?.sessionId === profileSessionId ? profileState?.profile : undefined;
 
+  function readObservedProfile(sessionId: string) {
+    const current = observedProfile.current;
+    return current?.sessionId === sessionId ? current.profile : undefined;
+  }
+
   function reportProfile(sessionId: string, next: PlayerProfile) {
-    setProfileState((previous) =>
-      previous?.sessionId === sessionId && previous.profile.version > next.version
-        ? previous
-        : { sessionId, profile: next },
-    );
+    const previous = readObservedProfile(sessionId);
+    if (previous && previous.version > next.version) return;
+
+    const snapshot = { sessionId, profile: next };
+    // Recovery can finish after a sibling reports a profile but before React renders it.
+    observedProfile.current = snapshot;
+    setProfileState(snapshot);
   }
 
   function reportFieldSave(sessionId: string, next: PlayerProfile, from: number) {
@@ -217,11 +224,9 @@ export default function AccountPage() {
             nameVersion={profile ? (profile.displayName ? profile.version : 0) : null}
             onAvatar={reportAvatar}
             onSavedVersion={(from, to) => {
-              setProfileState((previous) =>
-                previous?.sessionId === profileSessionId && previous.profile.version === from
-                  ? { ...previous, profile: { ...previous.profile, version: to } }
-                  : previous,
-              );
+              const previous = readObservedProfile(profileSessionId);
+              if (previous?.version === from)
+                reportProfile(profileSessionId, { ...previous, version: to });
               setRelatedVersion({ sessionId: profileSessionId, from, to });
             }}
             onSessionChanged={editorSessionChanged}
@@ -238,6 +243,8 @@ export default function AccountPage() {
               <ProfilePlayingLevelEditor
                 sessionId={profileSessionId}
                 profile={profile}
+                visible={account !== null}
+                readLatestProfile={() => readObservedProfile(profileSessionId) ?? profile}
                 onSessionChanged={editorSessionChanged}
                 onProfileObserved={(next) => reportProfile(profileSessionId, next)}
                 onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}

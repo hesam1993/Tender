@@ -65,12 +65,14 @@ async function sendProfileRequest(
     if (response.ok)
       return { status: 'current', profile: playerProfileSchema.parse(await response.json()) };
     if (response.status === 400 || response.status === 409) {
-      const body: unknown = await response.json();
+      const body: unknown = await response.json().catch(() => null);
       if (body && typeof body === 'object') {
         if (response.status === 409 && 'status' in body) {
           if (body.status === 'session-changed') return { status: 'session-changed' };
-          if (body.status === 'profile-conflict' && 'profile' in body)
-            return { status: 'profile-conflict', profile: playerProfileSchema.parse(body.profile) };
+          if (body.status === 'profile-conflict' && 'profile' in body) {
+            const profile = playerProfileSchema.safeParse(body.profile);
+            if (profile.success) return { status: 'profile-conflict', profile: profile.data };
+          }
         }
         if ('code' in body) {
           if (body.code === 'invalid-location') return { status: 'invalid-location' };

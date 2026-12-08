@@ -10,6 +10,8 @@ import { messages } from '@/locales/fa-IR';
 type Props = {
   sessionId: string;
   profile: PlayerProfile;
+  visible: boolean;
+  readLatestProfile: () => PlayerProfile;
   onSaved: (profile: PlayerProfile, from: number) => void;
   onProfileObserved: (profile: PlayerProfile) => void;
   onSessionChanged: () => void;
@@ -18,6 +20,8 @@ type Props = {
 export function ProfilePlayingLevelEditor({
   sessionId,
   profile,
+  visible,
+  readLatestProfile,
   onSaved,
   onProfileObserved,
   onSessionChanged,
@@ -26,30 +30,24 @@ export function ProfilePlayingLevelEditor({
   const [feedback, setFeedback] = useState<'saved' | 'conflict' | 'failed' | null>(null);
   const [saving, setSaving] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const latestProfile = useRef(profile);
   const editButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
-  const restoreFocus = useRef(false);
+  const focusAfterRender = useRef<'select' | 'edit' | 'save' | null>(null);
   const editing = draft !== null;
 
   useEffect(() => () => request.current?.abort(), []);
   useLayoutEffect(() => {
-    latestProfile.current = profile;
-  }, [profile]);
-  useLayoutEffect(() => {
-    if (editing) select.current?.focus();
-    else if (restoreFocus.current) {
-      restoreFocus.current = false;
-      editButton.current?.focus();
+    if (!visible || saving || !focusAfterRender.current) return;
+    const target = { select, edit: editButton, save: saveButton }[focusAfterRender.current].current;
+    if (target) {
+      focusAfterRender.current = null;
+      target.focus();
     }
-  }, [editing]);
-  useLayoutEffect(() => {
-    if (!saving && (feedback === 'conflict' || feedback === 'failed')) saveButton.current?.focus();
-  }, [feedback, saving]);
+  }, [editing, feedback, saving, visible]);
 
   function close() {
-    restoreFocus.current = true;
+    focusAfterRender.current = 'edit';
     setDraft(null);
   }
 
@@ -57,7 +55,9 @@ export function ProfilePlayingLevelEditor({
     event.preventDefault();
     if (!draft?.level || request.current) return;
     const version =
-      feedback === 'conflict' ? Math.max(draft.version, profile.version) : draft.version;
+      feedback === 'conflict'
+        ? Math.max(draft.version, readLatestProfile().version)
+        : draft.version;
     if (version !== draft.version) setDraft({ ...draft, version });
     const submission = { version, playingLevel: draft.level };
     const controller = new AbortController();
@@ -74,7 +74,7 @@ export function ProfilePlayingLevelEditor({
     setSaving(false);
 
     const outcome = recovery
-      ? reconcilePlayingLevelSave(submission, recovery, latestProfile.current)
+      ? reconcilePlayingLevelSave(submission, recovery, readLatestProfile())
       : result;
     if (outcome.status === 'current') onSaved(outcome.profile, version);
     else if ('profile' in outcome) onProfileObserved(outcome.profile);
@@ -85,9 +85,11 @@ export function ProfilePlayingLevelEditor({
       setFeedback('saved');
       close();
     } else if (outcome.status === 'profile-conflict') {
+      focusAfterRender.current = 'save';
       setDraft({ ...draft, version: outcome.profile.version });
       setFeedback('conflict');
     } else {
+      focusAfterRender.current = 'save';
       setFeedback('failed');
     }
   }
@@ -164,8 +166,10 @@ export function ProfilePlayingLevelEditor({
           type="button"
           variant="outline"
           onClick={() => {
+            focusAfterRender.current = 'select';
             setFeedback(null);
-            setDraft({ version: profile.version, level: profile.playingLevel ?? '' });
+            const current = readLatestProfile();
+            setDraft({ version: current.version, level: current.playingLevel ?? '' });
           }}
         >
           {messages.profilePlayingLevelEdit}

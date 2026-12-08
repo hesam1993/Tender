@@ -232,7 +232,7 @@ test('playing level keeps the draft on save failure and conflict and discards it
   ).toBeVisible();
 });
 
-test('playing level recovers after a committed save response is lost', async ({
+test('playing level recovers a committed save and restores focus after Account refresh', async ({
   page,
   baseURL,
   isMobile,
@@ -242,6 +242,10 @@ test('playing level recovers after a committed save response is lost', async ({
   const editor = page.getByRole('region', { name: messages.profilePlayingLevel });
   const edit = editor.getByRole('button', { name: messages.profilePlayingLevelEdit });
   const save = editor.getByRole('button', { name: messages.profilePlayingLevelSave });
+  const saved = page.getByText(messages.profilePlayingLevelSaved, { exact: true });
+  const recoveryStarted = Promise.withResolvers<void>();
+  const finishRecovery = Promise.withResolvers<void>();
+  const finishRefresh = Promise.withResolvers<void>();
 
   await edit.click();
   await editor.getByRole('combobox').selectOption('advanced');
@@ -253,16 +257,40 @@ test('playing level recovers after a committed save response is lost', async ({
     },
     { times: 1 },
   );
-  const [recovered] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === profilePath && response.request().method() === 'GET',
-    ),
-    save.click(),
-  ]);
-
-  expect(recovered.status()).toBe(200);
-  await expect(editor.getByRole('status')).toHaveText(messages.profilePlayingLevelSaved);
+  await page.route(
+    `**${profilePath}`,
+    async (route) => {
+      expect(route.request().method()).toBe('GET');
+      recoveryStarted.resolve();
+      await finishRecovery.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await page.route(
+    '**/api/v1/auth/session-activity',
+    async (route) => {
+      await finishRefresh.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await save.click();
+  try {
+    try {
+      await recoveryStarted.promise;
+      await expect(save).toBeDisabled();
+      await page.getByRole('button', { name: messages.refreshAccount }).click();
+      await expect(editor).toBeHidden();
+    } finally {
+      finishRecovery.resolve();
+    }
+    await expect(saved).toHaveCount(1);
+    await expect(saved).toBeHidden();
+  } finally {
+    finishRefresh.resolve();
+  }
+  await expect(saved).toBeVisible();
   await expect(
     editor.getByText(messages.profilePlayingLevelOptions.advanced, { exact: true }),
   ).toBeVisible();
@@ -271,6 +299,59 @@ test('playing level recovers after a committed save response is lost', async ({
   await expect(
     editor.getByText(messages.profilePlayingLevelOptions.advanced, { exact: true }),
   ).toBeVisible();
+});
+
+test('level recovery keeps a conflict draft and a definite rejection stays unconfirmed', async ({
+  page,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'The same request recovery and focus behavior is covered on desktop');
+  await signInNewPlayer(page, baseURL);
+  const editor = page.getByRole('region', { name: messages.profilePlayingLevel });
+  const edit = editor.getByRole('button', { name: messages.profilePlayingLevelEdit });
+  const save = editor.getByRole('button', { name: messages.profilePlayingLevelSave });
+  const level = editor.getByRole('combobox');
+  const alert = editor.getByRole('alert');
+  const path = `${profilePath}/playing-level`;
+  const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+
+  await edit.click();
+  await level.selectOption('advanced');
+  await page.route(
+    `**${path}`,
+    async (route) => {
+      const newer = await page.request.patch(path, {
+        headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
+        data: { version: 0, playingLevel: 'intermediate' },
+      });
+      expect(newer.status()).toBe(200);
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(alert).toContainText(
+    messages.profilePlayingLevelSavedValue(messages.profilePlayingLevelOptions.intermediate),
+  );
+  await expect(level).toHaveValue('advanced');
+  await expect(save).toBeFocused();
+
+  await save.click();
+  await expect(editor.getByRole('status')).toHaveText(messages.profilePlayingLevelSaved);
+  await expect(edit).toBeFocused();
+
+  await edit.click();
+  await expect(level).toHaveValue('advanced');
+  await page.route(
+    `**${path}`,
+    (route) => route.fulfill({ status: 400, contentType: 'text/plain', body: 'Bad request' }),
+    { times: 1 },
+  );
+  await save.click();
+  await expect(alert).toHaveText(messages.profilePlayingLevelSaveFailed);
+  await expect(level).toHaveValue('advanced');
+  await expect(save).toBeFocused();
 });
 
 test('playing goals are selectable by keyboard and touch, saved explicitly, and restored on cancel', async ({
