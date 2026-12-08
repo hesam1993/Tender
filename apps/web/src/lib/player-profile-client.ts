@@ -18,7 +18,7 @@ export type ProfileUpdate =
   | ProfilePlayingLevelUpdate
   | ProfilePlayingGoalsUpdate
   | ProfileWeeklyAvailabilityUpdate;
-type ProfileResult =
+export type ProfileResult =
   | { status: 'current' | 'profile-conflict'; profile: PlayerProfile }
   | {
       status:

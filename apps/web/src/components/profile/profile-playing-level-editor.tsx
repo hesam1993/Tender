@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { NativeSelect } from '@/components/ui/native-select';
 import { requestPlayerProfile } from '@/lib/player-profile-client';
+import { reconcilePlayingLevelSave } from '@/lib/playing-level-recovery';
 import { messages } from '@/locales/fa-IR';
 
 type Props = {
@@ -25,6 +26,7 @@ export function ProfilePlayingLevelEditor({
   const [feedback, setFeedback] = useState<'saved' | 'conflict' | 'failed' | null>(null);
   const [saving, setSaving] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const latestProfile = useRef(profile);
   const editButton = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
@@ -32,6 +34,9 @@ export function ProfilePlayingLevelEditor({
   const editing = draft !== null;
 
   useEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => {
+    latestProfile.current = profile;
+  }, [profile]);
   useLayoutEffect(() => {
     if (editing) select.current?.focus();
     else if (restoreFocus.current) {
@@ -51,26 +56,36 @@ export function ProfilePlayingLevelEditor({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft?.level || request.current) return;
+    const version =
+      feedback === 'conflict' ? Math.max(draft.version, profile.version) : draft.version;
+    if (version !== draft.version) setDraft({ ...draft, version });
+    const submission = { version, playingLevel: draft.level };
     const controller = new AbortController();
     request.current = controller;
     setSaving(true);
     setFeedback(null);
-    const result = await requestPlayerProfile(sessionId, controller.signal, {
-      version: draft.version,
-      playingLevel: draft.level,
-    });
+    const result = await requestPlayerProfile(sessionId, controller.signal, submission);
+    const recovery =
+      result.status === 'unavailable' && !controller.signal.aborted
+        ? await requestPlayerProfile(sessionId, controller.signal)
+        : null;
     if (controller.signal.aborted) return;
     request.current = null;
     setSaving(false);
-    if (result.status === 'session-changed') {
+
+    const outcome = recovery
+      ? reconcilePlayingLevelSave(submission, recovery, latestProfile.current)
+      : result;
+    if (outcome.status === 'current') onSaved(outcome.profile, version);
+    else if ('profile' in outcome) onProfileObserved(outcome.profile);
+
+    if (outcome.status === 'session-changed') {
       onSessionChanged();
-    } else if (result.status === 'current') {
-      onSaved(result.profile, draft.version);
+    } else if (outcome.status === 'current' || outcome.status === 'saved') {
       setFeedback('saved');
       close();
-    } else if (result.status === 'profile-conflict') {
-      onProfileObserved(result.profile);
-      setDraft({ ...draft, version: result.profile.version });
+    } else if (outcome.status === 'profile-conflict') {
+      setDraft({ ...draft, version: outcome.profile.version });
       setFeedback('conflict');
     } else {
       setFeedback('failed');
@@ -82,7 +97,7 @@ export function ProfilePlayingLevelEditor({
       <h2 id="profile-playing-level-title" className="text-xl font-semibold">
         {messages.profilePlayingLevel}
       </h2>
-      {profile.playingLevel ? (
+      {profile.playingLevel && feedback !== 'conflict' ? (
         <p>{messages.profilePlayingLevelOptions[profile.playingLevel]}</p>
       ) : null}
       {draft ? (
@@ -112,9 +127,13 @@ export function ProfilePlayingLevelEditor({
           {feedback === 'conflict' ? (
             <div role="alert">
               <p>{messages.profilePlayingLevelConflict}</p>
-              {profile.playingLevel === undefined ? (
-                <p>{messages.profilePlayingLevelUnset}</p>
-              ) : null}
+              <p>
+                {profile.playingLevel === undefined
+                  ? messages.profilePlayingLevelUnset
+                  : messages.profilePlayingLevelSavedValue(
+                      messages.profilePlayingLevelOptions[profile.playingLevel],
+                    )}
+              </p>
               <p>
                 {messages.profileSavedName}{' '}
                 <bdi>{profile.displayName ?? messages.profileNoName}</bdi>
