@@ -227,7 +227,11 @@ test('players preview both crops, retry failed replacements, and remove their pr
   await expect(persisted).toBeVisible();
   await editor.getByRole('button', { name: messages.profilePhotoRemove, exact: true }).click();
   await expect(persisted).toBeVisible();
-  await editor.getByRole('button', { name: messages.profilePhotoConfirmRemove }).click();
+  const confirmRemoval = editor.getByRole('button', { name: messages.profilePhotoConfirmRemove });
+  await page.mouse.move(0, 0);
+  await expect(confirmRemoval).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(confirmRemoval).toHaveCSS('background-color', 'rgb(22, 61, 48)');
+  await confirmRemoval.click();
   await expect(page.getByRole('img', { name: messages.profileAvatarPlaceholder })).toBeVisible();
   await page.reload();
   await expect(persisted).toHaveCount(0);

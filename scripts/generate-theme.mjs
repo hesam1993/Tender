@@ -14,6 +14,7 @@ const semantic = {
   'muted-foreground': c.muted,
   accent: c.surface,
   'accent-foreground': c.foreground,
+  selection: c.foreground,
   border: c.border,
   input: c.muted,
   ring: c.court,
@@ -27,7 +28,8 @@ const semantic = {
   card: c.background,
   'card-foreground': c.foreground,
 };
-const welcomeTypography = Object.entries({
+const typography = Object.entries({
+  'button-label': tokens.typography.button,
   'welcome-mobile': tokens.typography['mobile-heading'],
   'welcome-desktop': tokens.typography['desktop-heading'],
 })
@@ -36,21 +38,23 @@ const welcomeTypography = Object.entries({
       `  --text-${name}: ${size / 16}rem;\n  --text-${name}--line-height: ${lineHeight / 16}rem;\n  --text-${name}--font-weight: ${weight};`,
   )
   .join('\n');
+const controlRadius = `${tokens.radii.control / 16}rem`;
 const css = `/* Generated from designs/system/tokens.json. */
 @import "tailwindcss";
 :root {
 ${Object.entries(semantic)
   .map(([key, value]) => `  --${key}: ${value};`)
   .join('\n')}
-  --radius: 0.5rem;
+  --radius: ${controlRadius};
 }
 @theme inline {
 ${Object.keys(semantic)
   .map((key) => `  --color-${key}: var(--${key});`)
   .join('\n')}
   --font-sans: var(--font-vazirmatn), Tahoma, sans-serif;
-${welcomeTypography}
-  --radius-lg: 0.5rem;
+${typography}
+  --spacing-control: ${tokens.sizes['control-height'] / 16}rem;
+  --radius-lg: ${controlRadius};
   --radius-md: 0.375rem;
   --radius-sm: 0.25rem;
 }

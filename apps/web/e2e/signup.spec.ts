@@ -57,6 +57,20 @@ test('welcome and signup share the RTL public layout and working entry actions',
     'new-password',
   );
   await expect(page.getByRole('heading', { name: messages.signupTitle, level: 2 })).toBeVisible();
+  const submit = page.getByRole('button', { name: messages.signup, exact: true });
+  const memberLink = page.getByRole('link', { name: messages.signupReturningMember });
+  for (const control of [submit, memberLink]) {
+    await expect(control).toHaveCSS('font-size', '14px');
+    await expect(control).toHaveCSS('line-height', '20px');
+    await expect(control).toHaveCSS('font-weight', '600');
+    await expect(control).toHaveCSS('height', '48px');
+  }
+  await expect(memberLink).toHaveCSS('border-top-color', 'rgb(101, 115, 107)');
+  await submit.focus();
+  await page.keyboard.press('Tab');
+  await expect(memberLink).toBeFocused();
+  await expect(memberLink).toHaveCSS('box-shadow', /rgb\(35, 91, 67\).*3px/);
+  await memberLink.blur();
   await expect(page.getByRole('link', { name: messages.signupReturningMember })).toHaveAttribute(
     'href',
     '/signin?from=signup',
