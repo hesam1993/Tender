@@ -2,6 +2,7 @@
 export const messages = {
   catalogCityNotFound: 'این شهر در فهرست یافت نشد.',
   catalogNeighborhoodNotFound: 'این محله در فهرست این شهر یافت نشد.',
+  catalogVenueNotFound: 'این مجموعهٔ تنیس در فهرست یافت نشد.',
   catalogNeighborhoodPending: 'فهرست محله‌های این شهر هنوز بررسی نشده است.',
   catalogLocationInvalid: 'محله‌ای معتبر برای این شهر انتخاب کنید.',
   forbidden: 'درخواست مجاز نیست.',

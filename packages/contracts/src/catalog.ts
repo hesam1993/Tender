@@ -67,3 +67,29 @@ export type NeighborhoodCatalogQuery = z.infer<typeof neighborhoodCatalogQuerySc
 export type CatalogNeighborhoodPage = z.infer<typeof catalogNeighborhoodPageSchema>;
 export type CatalogNeighborhood = z.infer<typeof catalogNeighborhoodSchema>;
 export type CatalogLocation = z.infer<typeof catalogLocationSchema>;
+
+export const catalogVenueIdSchema = catalogCityIdSchema;
+export const venueCatalogQuerySchema = cityCatalogQuerySchema.extend({
+  q: cityCatalogQuerySchema.shape.q.refine((value) => !value?.includes('\0')),
+  neighborhoodId: catalogCityIdSchema.optional(),
+});
+
+// Proposals copy these values from a valid venue at send time. Agreements retain that copy.
+export const catalogVenueSnapshotSchema = catalogLocationSchema.extend({
+  id: catalogVenueIdSchema,
+  label: z.string().min(1),
+});
+export const catalogVenueSchema = catalogVenueSnapshotSchema.extend({
+  status: z.enum(['active', 'retired']),
+});
+export const catalogVenuePageSchema = z.object({
+  cityId: catalogCityIdSchema,
+  hasActiveVenues: z.boolean(),
+  options: z.array(catalogVenueSnapshotSchema),
+  nextCursor: catalogVenueIdSchema.nullable(),
+});
+
+export type VenueCatalogQuery = z.infer<typeof venueCatalogQuerySchema>;
+export type CatalogVenueSnapshot = z.infer<typeof catalogVenueSnapshotSchema>;
+export type CatalogVenue = z.infer<typeof catalogVenueSchema>;
+export type CatalogVenuePage = z.infer<typeof catalogVenuePageSchema>;
