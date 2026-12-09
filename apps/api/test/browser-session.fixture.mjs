@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { createProfilePhotoStorage } from '@tender/photo-storage';
 import { createDatabase } from '@tender/database';
 import { migrateTestSchema } from '../../../scripts/test-migrations.mjs';
+import { insertMockVenues } from '../scripts/venue-catalog.fixture.mjs';
 import { createApplication } from '../dist/application.js';
 import { RegistrationService } from '../dist/auth/registration.service.js';
 import { EmailVerificationService } from '../dist/auth/email-verification.service.js';
@@ -60,6 +61,7 @@ async function close() {
 }
 try {
   await migrateTestSchema(database, schema);
+  await insertMockVenues(database);
   photoSchemaReady = true;
   const registration = new RegistrationService(database, secret, origin);
   for (const email of ['browser-session@example.test', 'browser-other@example.test']) {

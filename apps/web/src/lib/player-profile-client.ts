@@ -1,10 +1,13 @@
 import {
   locationChoicesSchema,
+  catalogVenuePageSchema,
   playerProfileSchema,
+  preferredVenueIdsSchema,
   profileSessionHeader,
   type LocationChoice,
   type PlayerProfile,
   type ProfileLocationUpdate,
+  type ProfilePreferredVenuesUpdate,
   type ProfilePlayingGoalsUpdate,
   type ProfilePlayingLevelUpdate,
   type ProfileWeeklyAvailabilityUpdate,
@@ -15,11 +18,16 @@ import { SignOutBlocked, signOutCoordinator } from './sign-out-coordinator';
 export type ProfileUpdate =
   | { displayName: string; version: number }
   | ProfileLocationUpdate
+  | ProfilePreferredVenuesUpdate
   | ProfilePlayingLevelUpdate
   | ProfilePlayingGoalsUpdate
   | ProfileWeeklyAvailabilityUpdate;
 export type ProfileResult =
   | { status: 'current' | 'profile-conflict'; profile: PlayerProfile }
+  | {
+      status: 'invalid-preferred-venues' | 'venue-removal-confirmation-required';
+      venueIds: string[];
+    }
   | {
       status:
         | 'invalid-name'
@@ -55,6 +63,7 @@ async function sendProfileRequest(
     else if (update && 'playingLevel' in update) path += '/playing-level';
     else if (update && 'playingGoals' in update) path += '/playing-goals';
     else if (update && 'windows' in update) path += '/weekly-availability';
+    else if (update && 'venueIds' in update) path += '/preferred-venues';
     const response = await fetch(path, {
       headers,
       cache: 'no-store',
@@ -75,6 +84,14 @@ async function sendProfileRequest(
           }
         }
         if ('code' in body) {
+          if (
+            'venueIds' in body &&
+            ((response.status === 400 && body.code === 'invalid-preferred-venues') ||
+              (response.status === 409 && body.code === 'venue-removal-confirmation-required'))
+          ) {
+            const ids = preferredVenueIdsSchema.safeParse(body.venueIds);
+            if (ids.success) return { status: body.code, venueIds: ids.data };
+          }
           if (body.code === 'invalid-location') return { status: 'invalid-location' };
           if (body.code === 'location-confirmation-required')
             return { status: 'location-confirmation-required' };
@@ -89,6 +106,35 @@ async function sendProfileRequest(
     // A transport or decoding error can occur after the server commits the write.
   }
   return { status: 'unavailable' };
+}
+
+export async function requestVenueOptions(
+  cityId: string,
+  signal: AbortSignal,
+  query: { q: string; neighborhoodId: string; after?: string },
+) {
+  const search = new URLSearchParams();
+  if (query.q) search.set('q', query.q);
+  if (query.neighborhoodId) search.set('neighborhoodId', query.neighborhoodId);
+  if (query.after) search.set('after', query.after);
+  try {
+    const response = await fetch(
+      `/api/v1/catalog/cities/${encodeURIComponent(cityId)}/venues?${search}`,
+      {
+        cache: 'no-store',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+      },
+    );
+    if (response.status === 404) return { status: 'city-unavailable' } as const;
+    if (response.status === 400) return { status: 'invalid-filter' } as const;
+    if (response.ok) {
+      const page = catalogVenuePageSchema.parse(await response.json());
+      if (page.cityId === cityId) return { status: 'ready', page } as const;
+    }
+  } catch {
+    // Keep the draft independent of transport and decoding failures.
+  }
+  return { status: 'unavailable' } as const;
 }
 
 type LocationOptions =

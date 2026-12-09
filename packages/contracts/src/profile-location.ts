@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { preferredVenueIdsSchema } from './profile-venues.js';
 
 export const locationIdSchema = z.string().min(1).max(128);
 
@@ -18,5 +19,6 @@ export const profileLocationUpdateSchema = z.strictObject({
   cityId: locationIdSchema,
   neighborhoodId: locationIdSchema.nullable(),
   confirmNeighborhoodRemoval: z.literal(true).optional(),
+  confirmVenueRemovals: preferredVenueIdsSchema.optional(),
 });
 export type ProfileLocationUpdate = z.infer<typeof profileLocationUpdateSchema>;

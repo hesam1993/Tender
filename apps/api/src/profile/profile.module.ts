@@ -7,6 +7,7 @@ import { ProfileController } from './profile.controller.js';
 import { PhotoController } from './photo/photo.controller.js';
 import { PhotoService, PROFILE_PHOTO_STORAGE } from './photo/photo.service.js';
 import { ProfileService } from './profile.service.js';
+import { ProfileVenuePreferences } from './profile-venue-preferences.js';
 import {
   PROFILE_LOCATION_CATALOG,
   type ProfileLocationCatalog,
@@ -17,6 +18,7 @@ import {
   controllers: [ProfileController, PhotoController],
   providers: [
     ProfileService,
+    ProfileVenuePreferences,
     PhotoService,
     {
       provide: PROFILE_PHOTO_STORAGE,

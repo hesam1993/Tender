@@ -23,6 +23,7 @@ import { ProfileLocationEditor } from '@/components/profile/profile-location-edi
 import { ProfilePlayingLevelEditor } from '@/components/profile/profile-playing-level-editor';
 import { ProfilePlayingGoalsEditor } from '@/components/profile/profile-playing-goals-editor';
 import { ProfileWeeklyAvailabilityEditor } from '@/components/profile/profile-weekly-availability-editor';
+import { ProfilePreferredVenuesEditor } from '@/components/profile/profile-preferred-venues-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 import { sessionRecoverySignin } from '@/lib/auth-navigation';
 
@@ -32,6 +33,7 @@ export default function AccountPage() {
   const [account, setAccount] = useState<CurrentAccount | null>(null);
   const [profileSessionId, setProfileSessionId] = useState<string | null>(null);
   const [profileState, setProfileState] = useState<ObservedProfile | null>(null);
+  const [locationEditorSession, setLocationEditorSession] = useState<string | null>(null);
   const observedProfile = useRef<ObservedProfile | null>(null);
   const [relatedVersion, setRelatedVersion] = useState<{
     sessionId: string;
@@ -236,6 +238,9 @@ export default function AccountPage() {
               <ProfileLocationEditor
                 sessionId={profileSessionId}
                 profile={profile}
+                editing={locationEditorSession === profileSessionId}
+                onEditingChange={(open) => setLocationEditorSession(open ? profileSessionId : null)}
+                readLatestProfile={() => readObservedProfile(profileSessionId) ?? profile}
                 onSessionChanged={editorSessionChanged}
                 onProfileObserved={(next) => reportProfile(profileSessionId, next)}
                 onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
@@ -262,6 +267,20 @@ export default function AccountPage() {
                 onSessionChanged={editorSessionChanged}
                 onProfileObserved={(next) => reportProfile(profileSessionId, next)}
                 onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
+              />
+              <ProfilePreferredVenuesEditor
+                sessionId={profileSessionId}
+                profile={profile}
+                readLatestProfile={() => readObservedProfile(profileSessionId) ?? profile}
+                onSessionChanged={editorSessionChanged}
+                onProfileObserved={(next) => reportProfile(profileSessionId, next)}
+                onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
+                onRepairLocation={() => {
+                  setLocationEditorSession(profileSessionId);
+                  requestAnimationFrame(() =>
+                    document.getElementById('profile-location-form')?.focus(),
+                  );
+                }}
               />
             </div>
           ) : null}

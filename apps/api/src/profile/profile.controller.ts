@@ -5,6 +5,7 @@ import { locationIdSchema, profileMessages, profileSessionHeader } from '@tender
 import { SessionUnauthorized } from '../auth/session.service.js';
 import { messages } from '../locales/fa-IR.js';
 import { ProfileLocationError } from './profile-location-catalog.js';
+import { ProfileVenueError } from './profile-venue-preferences.js';
 import { ProfileService, ProfileSessionChanged } from './profile.service.js';
 
 @Controller('profile')
@@ -68,6 +69,13 @@ export class ProfileController {
     );
   }
 
+  @Patch('preferred-venues')
+  updatePreferredVenues(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respondToUpdate(req, res, () =>
+      this.profile.updatePreferredVenues(this.cookies(req), req.get(profileSessionHeader), body),
+    );
+  }
+
   private respondToUpdate(
     req: Request,
     res: Response,
@@ -102,6 +110,10 @@ export class ProfileController {
           unavailable: 503,
         }[error.code];
         return res.status(status).json({ code: error.code });
+      }
+      if (error instanceof ProfileVenueError) {
+        const status = error.code === 'invalid-preferred-venues' ? 400 : 409;
+        return res.status(status).json({ code: error.code, venueIds: error.venueIds });
       }
       if (error instanceof ZodError) {
         const nameError = error.issues.some((issue) => issue.path[0] === 'displayName');

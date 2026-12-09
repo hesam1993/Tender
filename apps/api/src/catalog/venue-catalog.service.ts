@@ -88,20 +88,25 @@ export class VenueCatalogService {
   }
 
   private async find(id: string, transaction?: PoolClient): Promise<CatalogVenue | null> {
+    const [venue] = await this.readMany([id], transaction, !!transaction);
+    return venue ?? null;
+  }
+
+  async readMany(ids: string[], transaction?: PoolClient, lock = false): Promise<CatalogVenue[]> {
+    if (!ids.length) return [];
     const database = transaction ?? this.database.pool;
-    const {
-      rows: [venue],
-    } = await database.query<CatalogVenue>(
+    const { rows } = await database.query<CatalogVenue>(
       `SELECT ${venueSnapshot},
          CASE WHEN venue.retired_at IS NULL AND city.retired_at IS NULL
            THEN 'active' ELSE 'retired' END AS status
        FROM catalog_venue AS venue
        JOIN catalog_city AS city ON city.id = venue.city_id
        LEFT JOIN catalog_neighborhood AS neighborhood ON neighborhood.id = venue.neighborhood_id
-       WHERE venue.id = $1
-       ${transaction ? 'FOR SHARE OF city, venue' : ''}`,
-      [id],
+       WHERE venue.id = ANY($1::text[])
+       ORDER BY city.id COLLATE "C", venue.id COLLATE "C"
+       ${lock && transaction ? 'FOR SHARE OF city, venue' : ''}`,
+      [ids],
     );
-    return venue ?? null;
+    return rows;
   }
 }
