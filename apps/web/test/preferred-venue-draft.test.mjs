@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyVenueEdits, preferredVenueSaveMatches } from '../src/lib/preferred-venue-draft.ts';
+import {
+  applyVenueEdits,
+  latestObservedProfile,
+  preferredVenueSaveMatches,
+} from '../src/lib/preferred-venue-draft.ts';
 
 const venue = (id, city = 'ir-tehran') => ({ id, city: { id: city }, status: 'active' });
 
-test('reapplying explicit edits keeps other players’ saved changes and the draft removal', () => {
+test('reapplying explicit edits keeps another tab’s saved changes and the draft removal', () => {
   const added = venue('court-c');
   const sameAdditionSaved = { ...added, status: 'unavailable' };
   const draft = new Map([
@@ -16,6 +20,13 @@ test('reapplying explicit edits keeps other players’ saved changes and the dra
     added,
   ]);
   assert.deepEqual(applyVenueEdits([sameAdditionSaved], draft), [sameAdditionSaved]);
+});
+
+test('a late conflict response cannot supersede a newer Account observation', () => {
+  const stale = { version: 3, preferredVenues: [venue('court-a')] };
+  const latest = { version: 4, preferredVenues: [venue('court-b')] };
+  assert.equal(latestObservedProfile(stale, latest), latest);
+  assert.equal(latestObservedProfile(latest, stale), latest);
 });
 
 test('interrupted saves reconcile by saved city and unordered selection', () => {

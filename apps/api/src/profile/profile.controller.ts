@@ -112,8 +112,13 @@ export class ProfileController {
         return res.status(status).json({ code: error.code });
       }
       if (error instanceof ProfileVenueError) {
-        const status = error.code === 'invalid-preferred-venues' ? 400 : 409;
-        return res.status(status).json({ code: error.code, venueIds: error.venueIds });
+        if (error.code === 'invalid-preferred-venues')
+          return res.status(400).json({ code: error.code, venueIds: error.venueIds });
+        return res.status(409).json({
+          code: error.code,
+          venueIds: error.venueIds,
+          message: messages.profileVenueRemovalConfirmation,
+        });
       }
       if (error instanceof ZodError) {
         const nameError = error.issues.some((issue) => issue.path[0] === 'displayName');

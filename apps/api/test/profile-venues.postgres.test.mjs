@@ -161,11 +161,18 @@ test(
       ['mock-venue-a', 'mock-venue-c'],
     );
     assert.equal(afterEdit.preferredVenues[0].status, 'unavailable');
+    const rebased = await updateVenues({ version: 3, venueIds: ['mock-venue-a', 'mock-venue-e'] });
+    assert.equal(rebased.status, 409);
+    const conflict = await rebased.json();
+    assert.deepEqual(conflict.invalidPreferredVenueIds, ['mock-venue-e']);
+    assert.deepEqual(conflict.profile, afterEdit);
 
     const legacy = { ...otherCity, version: 4, confirmNeighborhoodRemoval: true };
     const missingConsent = await saveLocation(player, legacy);
     assert.equal(missingConsent.status, 409);
-    assert.equal((await missingConsent.json()).code, 'venue-removal-confirmation-required');
+    const consent = await missingConsent.json();
+    assert.equal(consent.code, 'venue-removal-confirmation-required');
+    assert.equal(typeof consent.message, 'string');
     assert.equal(
       (
         await saveLocation(player, {

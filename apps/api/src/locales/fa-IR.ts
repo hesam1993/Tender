@@ -5,6 +5,8 @@ export const messages = {
   catalogVenueNotFound: 'این مجموعهٔ تنیس در فهرست یافت نشد.',
   catalogNeighborhoodPending: 'فهرست محله‌های این شهر هنوز بررسی نشده است.',
   catalogLocationInvalid: 'محله‌ای معتبر برای این شهر انتخاب کنید.',
+  profileVenueRemovalConfirmation:
+    'صفحهٔ حساب را تازه کنید یا دوباره باز کنید و حذف زمین‌ها را بررسی کنید.',
   forbidden: 'درخواست مجاز نیست.',
   invalidInput: 'اطلاعات را بررسی کنید.',
   retryLater: 'لطفاً کمی بعد دوباره تلاش کنید.',

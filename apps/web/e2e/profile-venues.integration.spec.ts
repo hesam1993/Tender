@@ -114,9 +114,14 @@ test('preferred courts retain draft edits, reconcile saves, and confirm city rem
     await edit.click();
     await expect(venues.getByText(messages.profileVenuesRepair)).toBeVisible();
     await expect(venues.getByRole('checkbox')).toHaveCount(0);
-    await venues
-      .getByRole('button', { name: messages.profileVenuesRemove('باشگاه آزمایشی نارون') })
-      .click();
+    const remove = venues.getByRole('button', {
+      name: messages.profileVenuesRemove('باشگاه آزمایشی نارون'),
+    });
+    await remove.focus();
+    await remove.press('Enter');
+    await expect(
+      venues.getByRole('group', { name: messages.profileVenuesSelected, exact: true }),
+    ).toBeFocused();
     await venues.getByRole('button', { name: messages.profileVenuesRepairAction }).click();
     await expect(venues.getByText(messages.profileVenuesRepairDirty)).toBeVisible();
     await venues.getByRole('button', { name: messages.profileVenuesSaveAndRepair }).click();

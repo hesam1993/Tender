@@ -9,7 +9,11 @@ import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/componen
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { requestPlayerProfile, requestVenueOptions } from '@/lib/player-profile-client';
-import { applyVenueEdits, preferredVenueSaveMatches } from '@/lib/preferred-venue-draft';
+import {
+  applyVenueEdits,
+  latestObservedProfile,
+  preferredVenueSaveMatches,
+} from '@/lib/preferred-venue-draft';
 import { messages } from '@/locales/fa-IR';
 import { useLocationOptions } from '@/lib/use-profile-location-options';
 
@@ -205,6 +209,8 @@ function VenueForm({
   const [saving, setSaving] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const selectedGroup = useRef<HTMLDivElement>(null);
+  const repairGroup = useRef<HTMLDivElement>(null);
   const operation = useRef<AbortController | null>(null);
   const city = base.location?.status === 'city-unavailable' ? '' : (base.location?.city.id ?? '');
   const neighborhood = filter.city === city ? filter.id : '';
@@ -231,6 +237,10 @@ function VenueForm({
     return () => operation.current?.abort();
   }, []);
 
+  useEffect(() => {
+    if (repairing) repairGroup.current?.focus();
+  }, [repairing]);
+
   function toggle(venue: PreferredVenue, checked: boolean) {
     setEdits((previous) => {
       const next = new Map(previous);
@@ -240,11 +250,11 @@ function VenueForm({
     });
   }
 
-  function showConflict(current: PlayerProfile) {
-    const observed = readLatestProfile();
-    const latest = observed.version > current.version ? observed : current;
+  function showConflict(current: PlayerProfile, invalidIds?: string[]) {
+    const latest = latestObservedProfile(current, readLatestProfile());
     onProfileObserved(latest);
     setBase(latest);
+    if (latest.version === current.version && invalidIds) setRejected(new Set(invalidIds));
     setFeedback('conflict');
     setRepairing(false);
   }
@@ -271,7 +281,8 @@ function VenueForm({
       if (signal.aborted) return;
       if (response.status === 'session-changed') onSessionChanged();
       else if (response.status === 'current') complete(response.profile);
-      else if (response.status === 'profile-conflict') showConflict(response.profile);
+      else if (response.status === 'profile-conflict')
+        showConflict(response.profile, response.invalidPreferredVenueIds);
       else if (response.status === 'invalid-preferred-venues') {
         setRejected(new Set(response.venueIds));
         setRepairing(false);
@@ -282,11 +293,10 @@ function VenueForm({
           onSessionChanged();
           return;
         }
-        const observed = readLatestProfile();
-        const latest =
-          recovered.status === 'current' && recovered.profile.version >= observed.version
-            ? recovered.profile
-            : observed;
+        const latest = latestObservedProfile(
+          recovered.status === 'current' ? recovered.profile : undefined,
+          readLatestProfile(),
+        );
         if (
           (recovered.status === 'current' || latest.version > base.version) &&
           preferredVenueSaveMatches(latest, expectedCity, venueIds)
@@ -324,29 +334,49 @@ function VenueForm({
       ) : null}
       <FieldSet disabled={saving} className="gap-3">
         <FieldLegend className="sr-only">{messages.profileVenuesTitle}</FieldLegend>
-        {selected.length ? (
-          <ul aria-label={messages.profileVenuesSelected} className="flex flex-col gap-3">
-            {selected.map((venue) => (
-              <li key={venue.id} className="flex flex-wrap items-center justify-between gap-2">
-                <VenueLabel venue={venue} />
-                {venue.status === 'unavailable' || invalid.has(venue.id) ? (
-                  <span>{messages.profileVenuesUnavailable}</span>
-                ) : null}
-                <Button type="button" variant="outline" onClick={() => toggle(venue, false)}>
-                  {messages.profileVenuesRemove(venue.label)}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>{messages.profileVenuesUnset}</p>
-        )}
+        <div
+          ref={selectedGroup}
+          role="group"
+          tabIndex={-1}
+          aria-label={messages.profileVenuesSelected}
+        >
+          {selected.length ? (
+            <ul aria-label={messages.profileVenuesSelected} className="flex flex-col gap-3">
+              {selected.map((venue) => (
+                <li key={venue.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <VenueLabel venue={venue} />
+                  {venue.status === 'unavailable' || invalid.has(venue.id) ? (
+                    <span>{messages.profileVenuesUnavailable}</span>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      selectedGroup.current?.focus();
+                      toggle(venue, false);
+                    }}
+                  >
+                    {messages.profileVenuesRemove(venue.label)}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{messages.profileVenuesUnset}</p>
+          )}
+        </div>
         {invalid.size ? <p role="alert">{messages.profileVenuesInvalid}</p> : null}
         {additionsPaused ? (
           <>
             <p role="status">{messages.profileVenuesRepair}</p>
             {repairing ? (
-              <>
+              <div
+                ref={repairGroup}
+                role="group"
+                tabIndex={-1}
+                aria-label={messages.profileVenuesRepairDirty}
+                className="flex flex-col gap-3"
+              >
                 <p role="status">{messages.profileVenuesRepairDirty}</p>
                 <Button type="button" disabled={!!invalid.size} onClick={() => void save(true)}>
                   {messages.profileVenuesSaveAndRepair}
@@ -357,7 +387,7 @@ function VenueForm({
                 <Button type="button" variant="outline" onClick={() => setRepairing(false)}>
                   {messages.profileVenuesKeepEditing}
                 </Button>
-              </>
+              </div>
             ) : (
               <Button
                 type="button"

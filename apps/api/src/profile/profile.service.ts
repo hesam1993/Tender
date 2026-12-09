@@ -137,23 +137,51 @@ export class ProfileService {
       async (client, userId) => {
         const { version, venueIds } = profilePreferredVenuesUpdateSchema.parse(input);
         const current = await readProfile(client, userId);
-        if ((current?.version ?? 0) !== version) return this.versionConflict(client, current);
+        if ((current?.version ?? 0) !== version) {
+          return this.preferredVenueConflict(
+            client,
+            await this.describeProfile(client, current),
+            venueIds,
+          );
+        }
         const selected = await this.venues.select(
           client,
           current?.city_id ?? null,
           current?.preferred_venues ?? [],
           venueIds,
+          true,
         );
-        return this.saveField(
+        const result = await this.saveField(
           client,
           userId,
           'preferred_venues',
           JSON.stringify(selected),
           version,
         );
+        return result.status === 'profile-conflict'
+          ? this.preferredVenueConflict(client, result.profile, venueIds)
+          : result;
       },
     );
     return data;
+  }
+
+  private async preferredVenueConflict(
+    client: PoolClient,
+    profile: PlayerProfile,
+    venueIds: string[],
+  ) {
+    const invalidPreferredVenueIds = await this.venues.conflictingAdditions(
+      client,
+      profile.location?.city.id ?? null,
+      profile.preferredVenues ?? [],
+      venueIds,
+    );
+    return {
+      status: 'profile-conflict' as const,
+      profile,
+      ...(invalidPreferredVenueIds ? { invalidPreferredVenueIds } : {}),
+    };
   }
 
   private async saveField(

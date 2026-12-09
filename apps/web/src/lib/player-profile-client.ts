@@ -23,7 +23,8 @@ export type ProfileUpdate =
   | ProfilePlayingGoalsUpdate
   | ProfileWeeklyAvailabilityUpdate;
 export type ProfileResult =
-  | { status: 'current' | 'profile-conflict'; profile: PlayerProfile }
+  | { status: 'current'; profile: PlayerProfile }
+  | { status: 'profile-conflict'; profile: PlayerProfile; invalidPreferredVenueIds?: string[] }
   | {
       status: 'invalid-preferred-venues' | 'venue-removal-confirmation-required';
       venueIds: string[];
@@ -80,7 +81,16 @@ async function sendProfileRequest(
           if (body.status === 'session-changed') return { status: 'session-changed' };
           if (body.status === 'profile-conflict' && 'profile' in body) {
             const profile = playerProfileSchema.safeParse(body.profile);
-            if (profile.success) return { status: 'profile-conflict', profile: profile.data };
+            const invalid =
+              'invalidPreferredVenueIds' in body
+                ? preferredVenueIdsSchema.safeParse(body.invalidPreferredVenueIds)
+                : undefined;
+            if (profile.success)
+              return {
+                status: 'profile-conflict',
+                profile: profile.data,
+                ...(invalid?.success ? { invalidPreferredVenueIds: invalid.data } : {}),
+              };
           }
         }
         if ('code' in body) {

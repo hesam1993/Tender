@@ -5,7 +5,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { NativeSelect } from '@/components/ui/native-select';
 import { requestPlayerProfile } from '@/lib/player-profile-client';
 import { useLocationOptions } from '@/lib/use-profile-location-options';
-import { preferredVenueSaveMatches } from '@/lib/preferred-venue-draft';
+import { latestObservedProfile, preferredVenueSaveMatches } from '@/lib/preferred-venue-draft';
 import { messages } from '@/locales/fa-IR';
 import type { PlayerProfile, SavedProfileLocation } from '@tender/contracts';
 
@@ -172,8 +172,9 @@ function LocationForm({
   }, [confirming]);
 
   function showConflict(current: PlayerProfile) {
-    onProfileObserved(current);
-    setBase(current);
+    const latest = latestObservedProfile(current, readLatestProfile());
+    onProfileObserved(latest);
+    setBase(latest);
     setMode('conflict');
   }
 
@@ -208,11 +209,10 @@ function LocationForm({
     else if (result.status === 'unavailable') {
       const recovered = await requestPlayerProfile(sessionId, signal);
       if (signal.aborted) return;
-      const observed = readLatestProfile();
-      const current =
-        recovered.status === 'current' && recovered.profile.version >= observed.version
-          ? recovered.profile
-          : observed;
+      const current = latestObservedProfile(
+        recovered.status === 'current' ? recovered.profile : undefined,
+        readLatestProfile(),
+      );
       const expectedVenues = (base.preferredVenues ?? [])
         .filter(({ id }) => !update.confirmVenueRemovals?.includes(id))
         .map(({ id }) => id);
