@@ -1,0 +1,1 @@
+ALTER TABLE "player_profile" ADD COLUMN "about_me" text;

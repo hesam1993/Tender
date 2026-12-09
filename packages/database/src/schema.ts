@@ -245,6 +245,7 @@ export const playerProfile = pgTable(
     playingGoals: text('playing_goals').array(),
     weeklyAvailability: jsonb('weekly_availability'),
     preferredVenues: jsonb('preferred_venues'),
+    aboutMe: text('about_me'),
     cityId: text('city_id'),
     cityLabel: text('city_label'),
     neighborhoodId: text('neighborhood_id'),

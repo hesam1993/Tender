@@ -9,11 +9,8 @@ import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/componen
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { requestPlayerProfile, requestVenueOptions } from '@/lib/player-profile-client';
-import {
-  applyVenueEdits,
-  latestObservedProfile,
-  preferredVenueSaveMatches,
-} from '@/lib/preferred-venue-draft';
+import { applyVenueEdits, preferredVenueSaveMatches } from '@/lib/preferred-venue-draft';
+import { latestObservedProfile } from '@/lib/profile-save-recovery';
 import { messages } from '@/locales/fa-IR';
 import { useLocationOptions } from '@/lib/use-profile-location-options';
 

@@ -237,6 +237,23 @@ export const messages = {
   profileWeeklyAvailabilitySaveDraft: 'ذخیرهٔ زمان‌های جدید',
   profileWeeklyAvailabilityUseSaved: 'استفاده از زمان‌های ذخیره‌شده',
   profileWeeklyAvailabilityUnconfirmed: 'ذخیرهٔ زمان‌های آزاد تأیید نشد. انتخاب شما حفظ شده است.',
+  profileAboutMe: 'درباره من',
+  profileAboutMeEdit: 'ویرایش درباره من',
+  profileAboutMeSave: 'ذخیرهٔ درباره من',
+  profileAboutMeSaved: 'متن درباره من ذخیره شد.',
+  profileAboutMeEmpty: 'هنوز توضیحی اضافه نشده',
+  profileAboutMePrivacy:
+    'از سبک بازی و هم‌بازی دلخواهت بنویس. اطلاعات تماس یا نشانی دقیق را وارد نکن.',
+  profileAboutMeCount: (count: number, limit: number) =>
+    `${count.toLocaleString('fa-IR')} از ${limit.toLocaleString('fa-IR')} نویسه`,
+  profileAboutMeOverLimit: (excess: number) =>
+    `برای ذخیره، ${excess.toLocaleString('fa-IR')} نویسه کم کن.`,
+  profileAboutMeInvalid: profileMessages.aboutMeRequirements,
+  profileAboutMeCurrent: 'متن ذخیره‌شده',
+  profileAboutMeConflict: 'پروفایل تغییر کرده است. متن ذخیره‌شده را بررسی کن.',
+  profileAboutMeSaveDraft: 'ذخیرهٔ متن جدید',
+  profileAboutMeUseSaved: 'استفاده از متن ذخیره‌شده',
+  profileAboutMeUnconfirmed: 'ذخیرهٔ متن تأیید نشد. نوشته‌ات حفظ شده است.',
   profilePhotoTitle: 'عکس پروفایل',
   profilePhotoChoose: 'انتخاب عکس',
   profilePhotoCamera: 'گرفتن عکس',

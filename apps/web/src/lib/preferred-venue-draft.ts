@@ -2,13 +2,6 @@ import { sameVenueIds, type PlayerProfile, type PreferredVenue } from '@tender/c
 
 export type PreferredVenueEdits = ReadonlyMap<string, PreferredVenue | null>;
 
-export function latestObservedProfile(
-  response: PlayerProfile | undefined,
-  observed: PlayerProfile,
-) {
-  return response && response.version >= observed.version ? response : observed;
-}
-
 export function applyVenueEdits(saved: readonly PreferredVenue[], edits: PreferredVenueEdits) {
   const effective = new Map(saved.map((venue) => [venue.id, venue]));
   for (const [id, venue] of edits) {

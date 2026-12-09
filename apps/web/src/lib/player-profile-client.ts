@@ -6,6 +6,7 @@ import {
   profileSessionHeader,
   type LocationChoice,
   type PlayerProfile,
+  type ProfileAboutMeUpdate,
   type ProfileLocationUpdate,
   type ProfilePreferredVenuesUpdate,
   type ProfilePlayingGoalsUpdate,
@@ -21,6 +22,7 @@ export type ProfileUpdate =
   | ProfilePreferredVenuesUpdate
   | ProfilePlayingLevelUpdate
   | ProfilePlayingGoalsUpdate
+  | ProfileAboutMeUpdate
   | ProfileWeeklyAvailabilityUpdate;
 export type ProfileResult =
   | { status: 'current'; profile: PlayerProfile }
@@ -32,6 +34,7 @@ export type ProfileResult =
   | {
       status:
         | 'invalid-name'
+        | 'invalid-about-me'
         | 'invalid-location'
         | 'location-confirmation-required'
         | 'session-changed'
@@ -65,6 +68,7 @@ async function sendProfileRequest(
     else if (update && 'playingGoals' in update) path += '/playing-goals';
     else if (update && 'windows' in update) path += '/weekly-availability';
     else if (update && 'venueIds' in update) path += '/preferred-venues';
+    else if (update && 'aboutMe' in update) path += '/about-me';
     const response = await fetch(path, {
       headers,
       cache: 'no-store',
@@ -106,8 +110,10 @@ async function sendProfileRequest(
           if (body.code === 'location-confirmation-required')
             return { status: 'location-confirmation-required' };
         }
-        if (response.status === 400 && 'field' in body && body.field === 'displayName')
-          return { status: 'invalid-name' };
+        if (response.status === 400 && 'field' in body) {
+          if (body.field === 'displayName') return { status: 'invalid-name' };
+          if (body.field === 'aboutMe') return { status: 'invalid-about-me' };
+        }
       }
     }
     if (response.status >= 400 && response.status < 500 && response.status !== 408)
