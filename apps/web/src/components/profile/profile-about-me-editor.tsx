@@ -12,12 +12,14 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { requestPlayerProfile } from '@/lib/player-profile-client';
+import { latestObservedProfile } from '@/lib/profile-save-recovery';
 import { messages } from '@/locales/fa-IR';
 import { AboutMeText } from './about-me-text';
 
 type Props = {
   sessionId: string;
   profile: PlayerProfile;
+  visible: boolean;
   readLatestProfile: () => PlayerProfile;
   onSaved: (profile: PlayerProfile, from: number) => void;
   onProfileObserved: (profile: PlayerProfile) => void;
@@ -31,6 +33,7 @@ function SavedAboutMe({ text }: { text?: string | undefined }) {
 export function ProfileAboutMeEditor({
   sessionId,
   profile,
+  visible,
   readLatestProfile,
   onSaved,
   onProfileObserved,
@@ -46,7 +49,7 @@ export function ProfileAboutMeEditor({
   const textarea = useRef<HTMLTextAreaElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
   const save = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
+  const pendingFocus = useRef<'textarea' | 'edit' | 'save' | null>(null);
   const editing = draft !== null;
   const text = normalizeAboutMe(draft?.text ?? '');
   const count = aboutMeLength(text);
@@ -55,20 +58,16 @@ export function ProfileAboutMeEditor({
 
   useEffect(() => () => operation.current?.abort(), []);
   useLayoutEffect(() => {
-    if (editing) textarea.current?.focus();
-    else if (restoreFocus.current) {
-      restoreFocus.current = false;
-      edit.current?.focus();
+    if (!visible || saving || !pendingFocus.current) return;
+    const target = { textarea, edit, save }[pendingFocus.current].current;
+    if (target) {
+      pendingFocus.current = null;
+      target.focus();
     }
-  }, [editing]);
-  useLayoutEffect(() => {
-    if (saving) return;
-    if (feedback === 'invalid') textarea.current?.focus();
-    else if (feedback === 'conflict' || feedback === 'failed') save.current?.focus();
-  }, [feedback, saving]);
+  }, [editing, feedback, saving, visible]);
 
   function close(nextFeedback: 'saved' | null) {
-    restoreFocus.current = true;
+    pendingFocus.current = 'edit';
     setDraft(null);
     setFeedback(nextFeedback);
   }
@@ -77,7 +76,9 @@ export function ProfileAboutMeEditor({
     event.preventDefault();
     if (!draft || invalid || operation.current) return;
 
-    const { version } = draft;
+    // The conflict summary and retry both use the same rendered profile.
+    const version = feedback === 'conflict' ? profile.version : draft.version;
+    if (version !== draft.version) setDraft({ ...draft, version });
     const controller = new AbortController();
     const { signal } = controller;
     operation.current = controller;
@@ -95,13 +96,17 @@ export function ProfileAboutMeEditor({
         onSaved(result.profile, version);
         close('saved');
       } else if (outcome.status === 'current' || outcome.status === 'profile-conflict') {
-        const observed = readLatestProfile();
-        const latest = observed.version > outcome.profile.version ? observed : outcome.profile;
-        if (outcome.status === 'current' && (latest.aboutMe ?? '') === text) {
-          onSaved(latest, version);
+        const latest = latestObservedProfile(outcome.profile, readLatestProfile());
+        // A recovery read can include other writes. Only a PATCH response proves this editor's version change.
+        onProfileObserved(latest);
+        if (
+          outcome.status === 'current' &&
+          latest.version > version &&
+          (latest.aboutMe ?? '') === text
+        ) {
           close('saved');
         } else {
-          onProfileObserved(latest);
+          pendingFocus.current = 'save';
           if (outcome.status === 'profile-conflict' || latest.version !== version) {
             setDraft({ ...draft, version: latest.version });
             setFeedback('conflict');
@@ -110,6 +115,7 @@ export function ProfileAboutMeEditor({
           }
         }
       } else {
+        pendingFocus.current = outcome.status === 'invalid-about-me' ? 'textarea' : 'save';
         setFeedback(outcome.status === 'invalid-about-me' ? 'invalid' : 'failed');
       }
     } finally {
@@ -191,6 +197,7 @@ export function ProfileAboutMeEditor({
             type="button"
             variant="outline"
             onClick={() => {
+              pendingFocus.current = 'textarea';
               setFeedback(null);
               setDraft({ text: profile.aboutMe ?? '', version: profile.version });
             }}

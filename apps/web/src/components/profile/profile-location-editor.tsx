@@ -5,7 +5,8 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { NativeSelect } from '@/components/ui/native-select';
 import { requestPlayerProfile } from '@/lib/player-profile-client';
 import { useLocationOptions } from '@/lib/use-profile-location-options';
-import { latestObservedProfile, preferredVenueSaveMatches } from '@/lib/preferred-venue-draft';
+import { preferredVenueSaveMatches } from '@/lib/preferred-venue-draft';
+import { latestObservedProfile } from '@/lib/profile-save-recovery';
 import { messages } from '@/locales/fa-IR';
 import type { PlayerProfile, SavedProfileLocation } from '@tender/contracts';
 

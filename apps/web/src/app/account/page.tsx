@@ -286,6 +286,7 @@ export default function AccountPage() {
               <ProfileAboutMeEditor
                 sessionId={profileSessionId}
                 profile={profile}
+                visible={account !== null}
                 readLatestProfile={() => readObservedProfile(profileSessionId) ?? profile}
                 onSessionChanged={editorSessionChanged}
                 onProfileObserved={(next) => reportProfile(profileSessionId, next)}

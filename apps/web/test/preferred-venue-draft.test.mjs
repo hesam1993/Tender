@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  applyVenueEdits,
-  latestObservedProfile,
-  preferredVenueSaveMatches,
-} from '../src/lib/preferred-venue-draft.ts';
+import { applyVenueEdits, preferredVenueSaveMatches } from '../src/lib/preferred-venue-draft.ts';
+import { latestObservedProfile } from '../src/lib/profile-save-recovery.ts';
 
 const venue = (id, city = 'ir-tehran') => ({ id, city: { id: city }, status: 'active' });
 

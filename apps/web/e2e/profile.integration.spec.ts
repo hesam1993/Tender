@@ -62,6 +62,11 @@ test('players can edit and clear About me without losing their draft on failure 
   await edit.click();
   await expect(input).toBeFocused();
   await expect(editor.getByText(messages.profileAboutMePrivacy)).toBeVisible();
+  await input.fill('  \n  ');
+  await page.route(routePattern, (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await save.click();
+  await expect(editor.getByText(messages.profileAboutMeUnconfirmed)).toBeVisible();
+  await expect(input).toHaveValue('  \n  ');
   await input.fill('🎾'.repeat(301));
   await expect(input).toHaveValue('🎾'.repeat(301));
   await expect(editor.getByText(messages.profileAboutMeCount(301, 300))).toBeVisible();
@@ -106,15 +111,32 @@ test('players can edit and clear About me without losing their draft on failure 
   await expect(editor.getByText(messages.profileAboutMeConflict)).toBeVisible();
   await expect(editor.getByText(latestBio, { exact: true })).toBeVisible();
   await expect(input).toHaveValue(draft);
+  const goals = page.getByRole('region', { name: messages.profilePlayingGoals });
+  await goals.getByRole('button', { name: messages.profilePlayingGoalsEdit }).click();
+  await goals.getByRole('checkbox', { name: messages.profilePlayingGoalsOptions.singles }).check();
+  await goals.getByRole('button', { name: messages.profilePlayingGoalsSave }).click();
+  await expect(goals.getByText(messages.profilePlayingGoalsSaved)).toBeVisible();
   await editor.getByRole('button', { name: messages.profileAboutMeSaveDraft }).click();
   await expect(editor.getByText(draft, { exact: true })).toBeVisible();
 
+  await page.reload();
+  const identity = page.getByRole('region', { name: messages.playerIdentity });
+  const nameInput = identity.getByRole('textbox', { name: messages.displayName, exact: true });
+  await nameInput.fill('Name draft');
   await edit.click();
   await input.fill('  \n  ');
+  const remoteName = 'New saved name';
   await page.route(
     routePattern,
     async (route) => {
-      expect((await route.fetch()).ok()).toBe(true);
+      const clear = await route.fetch();
+      expect(clear.ok()).toBe(true);
+      const { version } = await clear.json();
+      const remote = await page.request.patch(profilePath, {
+        headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
+        data: { version, displayName: remoteName },
+      });
+      expect(remote.ok()).toBe(true);
       await route.abort();
     },
     { times: 1 },
@@ -122,8 +144,13 @@ test('players can edit and clear About me without losing their draft on failure 
   await save.click();
   await expect(editor.getByText(messages.profileAboutMeSaved)).toBeVisible();
   await expect(editor.getByText(messages.profileAboutMeEmpty)).toBeVisible();
+  await identity.getByRole('button', { name: messages.profileSave }).click();
+  await expect(identity.getByText(messages.profileConflict)).toBeVisible();
+  await expect(identity.getByText(remoteName, { exact: true })).toBeVisible();
+  await expect(nameInput).toHaveValue('Name draft');
   await page.reload();
   await expect(editor.getByText(messages.profileAboutMeEmpty)).toBeVisible();
+  await expect(nameInput).toHaveValue(remoteName);
 });
 
 test('verified players can save a name, resolve stale edits, and recover interrupted saves', async ({
