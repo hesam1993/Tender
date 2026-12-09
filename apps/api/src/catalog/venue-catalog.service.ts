@@ -13,6 +13,16 @@ import { DATABASE } from '../database.module.js';
 type VenuePageRow = Pick<CatalogVenuePage, 'hasActiveVenues' | 'options'> & {
   validNeighborhood: boolean;
 };
+type VenueSelection =
+  | { status: 'valid'; venue: CatalogVenueSnapshot }
+  | { status: 'unknown-venue' | 'wrong-city' | 'retired' };
+
+function selectionInCity(venue: CatalogVenue | undefined, cityId: string): VenueSelection {
+  if (!venue) return { status: 'unknown-venue' };
+  if (venue.city.id !== cityId) return { status: 'wrong-city' };
+  if (venue.status === 'retired') return { status: 'retired' };
+  return { status: 'valid', venue: catalogVenueSnapshotSchema.parse(venue) };
+}
 
 const venueSnapshot = `venue.id, venue.label,
   json_build_object('id', city.id, 'label', city.label) AS city,
@@ -69,39 +79,41 @@ export class VenueCatalogService {
   }
 
   async read(id: string) {
-    return this.find(id);
+    const [venue] = await this.readMany([id]);
+    return venue ?? null;
   }
 
   async validateSelection(
     cityId: string,
     venueId: string,
     transaction: PoolClient,
-  ): Promise<
-    | { status: 'valid'; venue: CatalogVenueSnapshot }
-    | { status: 'unknown-venue' | 'wrong-city' | 'retired' }
-  > {
-    const venue = await this.find(venueId, transaction);
-    if (!venue) return { status: 'unknown-venue' };
-    if (venue.city.id !== cityId) return { status: 'wrong-city' };
-    if (venue.status === 'retired') return { status: 'retired' };
-    return { status: 'valid', venue: catalogVenueSnapshotSchema.parse(venue) };
+  ): Promise<VenueSelection> {
+    const [venue] = await this.readMany([venueId], transaction, true);
+    return selectionInCity(venue, cityId);
   }
 
-  private async find(id: string, transaction?: PoolClient): Promise<CatalogVenue | null> {
+  async validateSelections(cityId: string, ids: string[], transaction: PoolClient, lock: boolean) {
+    const records = new Map(
+      (await this.readMany(ids, transaction, lock)).map((venue) => [venue.id, venue]),
+    );
+    return new Map(ids.map((id) => [id, selectionInCity(records.get(id), cityId)]));
+  }
+
+  async readMany(ids: string[], transaction?: PoolClient, lock = false): Promise<CatalogVenue[]> {
+    if (!ids.length) return [];
     const database = transaction ?? this.database.pool;
-    const {
-      rows: [venue],
-    } = await database.query<CatalogVenue>(
+    const { rows } = await database.query<CatalogVenue>(
       `SELECT ${venueSnapshot},
          CASE WHEN venue.retired_at IS NULL AND city.retired_at IS NULL
            THEN 'active' ELSE 'retired' END AS status
        FROM catalog_venue AS venue
        JOIN catalog_city AS city ON city.id = venue.city_id
        LEFT JOIN catalog_neighborhood AS neighborhood ON neighborhood.id = venue.neighborhood_id
-       WHERE venue.id = $1
-       ${transaction ? 'FOR SHARE OF city, venue' : ''}`,
-      [id],
+       WHERE venue.id = ANY($1::text[])
+       ORDER BY city.id COLLATE "C", venue.id COLLATE "C"
+       ${lock && transaction ? 'FOR SHARE OF city, venue' : ''}`,
+      [ids],
     );
-    return venue ?? null;
+    return rows;
   }
 }

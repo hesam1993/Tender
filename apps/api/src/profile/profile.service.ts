@@ -1,12 +1,16 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   profileLocationUpdateSchema,
+  profilePreferredVenuesUpdateSchema,
+  sameVenueIds,
   profilePlayingGoalsUpdateSchema,
   profilePlayingLevelUpdateSchema,
   profileUpdateSchema,
   profileWeeklyAvailabilityUpdateSchema,
   weeklyAvailabilityTimeZone,
   type PlayerProfile,
+  type CatalogVenueSnapshot,
+  type PreferredVenue,
   type PlayingGoal,
   type PlayingLevel,
   type ProfileLocationUpdate,
@@ -16,6 +20,7 @@ import {
 import type { PoolClient } from '@tender/database';
 import { SessionService } from '../auth/session.service.js';
 import { profileCompleteness } from './profile-completeness.js';
+import { ProfileVenueError, ProfileVenuePreferences } from './profile-venue-preferences.js';
 import {
   PROFILE_LOCATION_CATALOG,
   ProfileLocationError,
@@ -27,6 +32,7 @@ type ProfileRow = {
   playing_level: PlayingLevel | null;
   playing_goals: PlayingGoal[] | null;
   weekly_availability: WeeklyAvailability | null;
+  preferred_venues: CatalogVenueSnapshot[] | null;
   version: number;
   city_id: string | null;
   city_label: string | null;
@@ -34,7 +40,7 @@ type ProfileRow = {
   neighborhood_label: string | null;
 };
 const profileColumns =
-  'display_name, playing_level, playing_goals, weekly_availability, version, city_id, city_label, neighborhood_id, neighborhood_label';
+  'display_name, playing_level, playing_goals, weekly_availability, preferred_venues, version, city_id, city_label, neighborhood_id, neighborhood_label';
 
 export class ProfileSessionChanged extends Error {}
 
@@ -54,6 +60,7 @@ export class ProfileService {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(PROFILE_LOCATION_CATALOG)
     private readonly locationCatalog: ProfileLocationCatalog,
+    @Inject(ProfileVenuePreferences) private readonly venues: ProfileVenuePreferences,
   ) {}
 
   async read(headers: Headers, expectedSessionId?: string) {
@@ -119,10 +126,73 @@ export class ProfileService {
     return data;
   }
 
+  async updatePreferredVenues(
+    headers: Headers,
+    expectedSessionId: string | undefined,
+    input: unknown,
+  ) {
+    const { data } = await this.withProfileSession(
+      headers,
+      expectedSessionId,
+      async (client, userId) => {
+        const { version, venueIds } = profilePreferredVenuesUpdateSchema.parse(input);
+        const current = await readProfile(client, userId);
+        if ((current?.version ?? 0) !== version) {
+          return this.preferredVenueConflict(
+            client,
+            await this.describeProfile(client, current),
+            venueIds,
+          );
+        }
+        const selected = await this.venues.select(
+          client,
+          current?.city_id ?? null,
+          current?.preferred_venues ?? [],
+          venueIds,
+          true,
+        );
+        const result = await this.saveField(
+          client,
+          userId,
+          'preferred_venues',
+          JSON.stringify(selected),
+          version,
+        );
+        return result.status === 'profile-conflict'
+          ? this.preferredVenueConflict(client, result.profile, venueIds)
+          : result;
+      },
+    );
+    return data;
+  }
+
+  private async preferredVenueConflict(
+    client: PoolClient,
+    profile: PlayerProfile,
+    venueIds: string[],
+  ) {
+    const invalidPreferredVenueIds = await this.venues.conflictingAdditions(
+      client,
+      profile.location?.city.id ?? null,
+      profile.preferredVenues ?? [],
+      venueIds,
+    );
+    return {
+      status: 'profile-conflict' as const,
+      profile,
+      ...(invalidPreferredVenueIds ? { invalidPreferredVenueIds } : {}),
+    };
+  }
+
   private async saveField(
     client: PoolClient,
     userId: string,
-    column: 'display_name' | 'playing_level' | 'playing_goals' | 'weekly_availability',
+    column:
+      | 'display_name'
+      | 'playing_level'
+      | 'playing_goals'
+      | 'weekly_availability'
+      | 'preferred_venues',
     value: string | PlayingGoal[] | WeeklyAvailability,
     version: number,
   ) {
@@ -198,6 +268,14 @@ export class ProfileService {
       throw new ProfileLocationError('invalid-location');
     }
 
+    const preferred = current?.preferred_venues ?? [];
+    const cityChanged = current?.city_id !== update.cityId;
+    const removals = cityChanged ? preferred.filter((venue) => venue.city.id !== city.id) : [];
+    const removeIds = removals.map(({ id }) => id);
+    if (removeIds.length && !sameVenueIds(removeIds, update.confirmVenueRemovals ?? [])) {
+      throw new ProfileVenueError('venue-removal-confirmation-required', removeIds);
+    }
+    const kept = preferred.filter((venue) => !cityChanged || venue.city.id === city.id);
     const fields = [
       userId,
       city.id,
@@ -210,9 +288,9 @@ export class ProfileService {
     } = current
       ? await client.query<ProfileRow>(
           `UPDATE player_profile SET city_id = $2, city_label = $3, neighborhood_id = $4,
-         neighborhood_label = $5, version = version + 1
-         WHERE user_id = $1 AND version = $6 RETURNING ${profileColumns}`,
-          [...fields, update.version],
+         neighborhood_label = $5, preferred_venues = $6, version = version + 1
+         WHERE user_id = $1 AND version = $7 RETURNING ${profileColumns}`,
+          [...fields, kept.length ? JSON.stringify(kept) : null, update.version],
         )
       : await client.query<ProfileRow>(
           `INSERT INTO player_profile (user_id, city_id, city_label, neighborhood_id, neighborhood_label)
@@ -226,7 +304,10 @@ export class ProfileService {
       neighborhood: neighborhood ? { id: neighborhood.id, label: neighborhood.label } : null,
       status: 'current',
     };
-    return { status: 'saved' as const, profile: this.profileResult(saved, location) };
+    return {
+      status: 'saved' as const,
+      profile: this.profileResult(saved, await this.venues.describe(client, kept), location),
+    };
   }
 
   private async versionConflict(client: PoolClient, row: ProfileRow | undefined) {
@@ -237,7 +318,8 @@ export class ProfileService {
   }
 
   private async describeProfile(client: PoolClient, row: ProfileRow | undefined) {
-    if (!row?.city_id || row.city_label === null) return this.profileResult(row);
+    const preferred = await this.venues.describe(client, row?.preferred_venues ?? []);
+    if (!row?.city_id || row.city_label === null) return this.profileResult(row, preferred);
     const saved: SavedProfileLocation = {
       city: { id: row.city_id, label: row.city_label },
       neighborhood:
@@ -250,14 +332,15 @@ export class ProfileService {
     await client.query('SAVEPOINT profile_location_status');
     try {
       const city = await this.locationCatalog.readCity(client, saved.city.id);
-      if (!city?.active) return this.profileResult(row, { ...saved, status: 'city-unavailable' });
+      if (!city?.active)
+        return this.profileResult(row, preferred, { ...saved, status: 'city-unavailable' });
       const neighborhood = city.neighborhoods.find(
         ({ id, active }) => active && id === saved.neighborhood?.id,
       );
       const needsRepair = saved.neighborhood
         ? !neighborhood
         : city.neighborhoods.some(({ active }) => active);
-      return this.profileResult(row, {
+      return this.profileResult(row, preferred, {
         city: { id: city.id, label: city.label },
         neighborhood: neighborhood
           ? { id: neighborhood.id, label: neighborhood.label }
@@ -267,13 +350,17 @@ export class ProfileService {
     } catch {
       await client.query('ROLLBACK TO SAVEPOINT profile_location_status');
       this.logger.warn({ event: 'profile.location_status_unavailable' });
-      return this.profileResult(row, saved);
+      return this.profileResult(row, preferred, saved);
     } finally {
       await client.query('RELEASE SAVEPOINT profile_location_status');
     }
   }
 
-  private profileResult(row?: ProfileRow, location?: SavedProfileLocation): PlayerProfile {
+  private profileResult(
+    row: ProfileRow | undefined,
+    preferred: PreferredVenue[],
+    location?: SavedProfileLocation,
+  ): PlayerProfile {
     const displayName = row?.display_name ?? null;
     return {
       displayName,
@@ -282,6 +369,7 @@ export class ProfileService {
       ...(row?.playing_level ? { playingLevel: row.playing_level } : {}),
       ...(row?.playing_goals ? { playingGoals: row.playing_goals } : {}),
       ...(row?.weekly_availability ? { weeklyAvailability: row.weekly_availability } : {}),
+      ...(preferred.length ? { preferredVenues: preferred } : {}),
       ...profileCompleteness({
         displayName,
         location:

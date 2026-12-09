@@ -113,6 +113,13 @@
       "when": 1796752842533,
       "tag": "0015_catalog_venue",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796799991021,
+      "tag": "0016_profile_preferred_venues",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { savedProfileLocationSchema } from './profile-location.js';
+import { preferredVenueSchema } from './profile-venues.js';
 import { profileMessages } from './locales/fa-IR.js';
 
 export const profileSessionHeader = 'X-Tender-Session-Id';
@@ -105,6 +106,7 @@ export const playerProfileSchema = z.object({
   playingLevel: playingLevelSchema.optional(),
   playingGoals: playingGoalsSchema.optional(),
   weeklyAvailability: weeklyAvailabilitySchema.optional(),
+  preferredVenues: z.array(preferredVenueSchema).optional(),
   complete: z.boolean(),
   missingFields: z.array(z.string()),
 });

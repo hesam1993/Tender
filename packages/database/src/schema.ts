@@ -244,6 +244,7 @@ export const playerProfile = pgTable(
     playingLevel: text('playing_level'),
     playingGoals: text('playing_goals').array(),
     weeklyAvailability: jsonb('weekly_availability'),
+    preferredVenues: jsonb('preferred_venues'),
     cityId: text('city_id'),
     cityLabel: text('city_label'),
     neighborhoodId: text('neighborhood_id'),
@@ -272,6 +273,16 @@ export const playerProfile = pgTable(
           (${t.weeklyAvailability}->'windows') <@ '["morning", "afternoon", "evening"]'::jsonb AND
           (${t.weeklyAvailability}->'windows') <> '[]'::jsonb
         ) IS TRUE`,
+    ),
+    check(
+      'player_profile_preferred_venues_city',
+      sql`${t.preferredVenues} IS NULL OR (
+          jsonb_typeof(${t.preferredVenues}) = 'array' AND (
+            ${t.cityId} IS NULL OR NOT jsonb_path_exists(
+              ${t.preferredVenues}, '$[*] ? (@.city.id != $city)', jsonb_build_object('city', ${t.cityId})
+            )
+          )
+        )`,
     ),
     check(
       'player_profile_location_labels',
