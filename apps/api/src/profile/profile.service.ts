@@ -3,6 +3,7 @@ import {
   profileLocationUpdateSchema,
   profilePreferredVenuesUpdateSchema,
   sameVenueIds,
+  profileAboutMeUpdateSchema,
   profilePlayingGoalsUpdateSchema,
   profilePlayingLevelUpdateSchema,
   profileUpdateSchema,
@@ -33,6 +34,7 @@ type ProfileRow = {
   playing_goals: PlayingGoal[] | null;
   weekly_availability: WeeklyAvailability | null;
   preferred_venues: CatalogVenueSnapshot[] | null;
+  about_me: string | null;
   version: number;
   city_id: string | null;
   city_label: string | null;
@@ -40,7 +42,7 @@ type ProfileRow = {
   neighborhood_label: string | null;
 };
 const profileColumns =
-  'display_name, playing_level, playing_goals, weekly_availability, preferred_venues, version, city_id, city_label, neighborhood_id, neighborhood_label';
+  'display_name, playing_level, playing_goals, weekly_availability, preferred_venues, about_me, version, city_id, city_label, neighborhood_id, neighborhood_label';
 
 export class ProfileSessionChanged extends Error {}
 
@@ -104,6 +106,14 @@ export class ProfileService {
     const { data } = await this.withProfileSession(headers, expectedSessionId, (client, userId) => {
       const { playingGoals, version } = profilePlayingGoalsUpdateSchema.parse(input);
       return this.saveField(client, userId, 'playing_goals', playingGoals, version);
+    });
+    return data;
+  }
+
+  async updateAboutMe(headers: Headers, expectedSessionId: string | undefined, input: unknown) {
+    const { data } = await this.withProfileSession(headers, expectedSessionId, (client, userId) => {
+      const { aboutMe, version } = profileAboutMeUpdateSchema.parse(input);
+      return this.saveField(client, userId, 'about_me', aboutMe, version);
     });
     return data;
   }
@@ -192,8 +202,9 @@ export class ProfileService {
       | 'playing_level'
       | 'playing_goals'
       | 'weekly_availability'
-      | 'preferred_venues',
-    value: string | PlayingGoal[] | WeeklyAvailability,
+      | 'preferred_venues'
+      | 'about_me',
+    value: string | PlayingGoal[] | WeeklyAvailability | null,
     version: number,
   ) {
     const {
@@ -370,6 +381,7 @@ export class ProfileService {
       ...(row?.playing_goals ? { playingGoals: row.playing_goals } : {}),
       ...(row?.weekly_availability ? { weeklyAvailability: row.weekly_availability } : {}),
       ...(preferred.length ? { preferredVenues: preferred } : {}),
+      ...(row?.about_me ? { aboutMe: row.about_me } : {}),
       ...profileCompleteness({
         displayName,
         location:

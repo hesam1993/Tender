@@ -76,6 +76,13 @@ export class ProfileController {
     );
   }
 
+  @Patch('about-me')
+  updateAboutMe(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    return this.respondToUpdate(req, res, () =>
+      this.profile.updateAboutMe(this.cookies(req), req.get(profileSessionHeader), body),
+    );
+  }
+
   private respondToUpdate(
     req: Request,
     res: Response,
@@ -121,6 +128,10 @@ export class ProfileController {
         });
       }
       if (error instanceof ZodError) {
+        if (error.issues.some((issue) => issue.path[0] === 'aboutMe'))
+          return res
+            .status(400)
+            .json({ field: 'aboutMe', message: profileMessages.aboutMeRequirements });
         const nameError = error.issues.some((issue) => issue.path[0] === 'displayName');
         return res
           .status(400)

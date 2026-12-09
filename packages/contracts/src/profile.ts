@@ -88,6 +88,34 @@ export const profileWeeklyAvailabilityUpdateSchema = profileUpdateSchema
   .extend({ windows: availabilityWindowsSchema });
 export type ProfileWeeklyAvailabilityUpdate = z.infer<typeof profileWeeklyAvailabilityUpdateSchema>;
 
+export const aboutMeLimit = 300;
+
+export function normalizeAboutMe(draft: string): string {
+  return draft.replace(/\r\n?/g, '\n').trim().normalize();
+}
+
+export function aboutMeLength(text: string): number {
+  let length = 0;
+  const segments = segmenter.segment(text)[Symbol.iterator]();
+  while (!segments.next().done) length++;
+  return length;
+}
+
+const profileAboutMeSchema = z
+  .string()
+  .transform(normalizeAboutMe)
+  .refine(
+    (text) =>
+      !text.includes('\0') && !/\p{Surrogate}/u.test(text) && aboutMeLength(text) <= aboutMeLimit,
+    profileMessages.aboutMeRequirements,
+  )
+  .transform((text) => text || null);
+
+export const profileAboutMeUpdateSchema = profileUpdateSchema
+  .pick({ version: true })
+  .extend({ aboutMe: profileAboutMeSchema });
+export type ProfileAboutMeUpdate = z.input<typeof profileAboutMeUpdateSchema>;
+
 export const profileFieldSchema = z.enum([
   'displayName',
   'city',
@@ -107,6 +135,7 @@ export const playerProfileSchema = z.object({
   playingGoals: playingGoalsSchema.optional(),
   weeklyAvailability: weeklyAvailabilitySchema.optional(),
   preferredVenues: z.array(preferredVenueSchema).optional(),
+  aboutMe: z.string().optional(),
   complete: z.boolean(),
   missingFields: z.array(z.string()),
 });

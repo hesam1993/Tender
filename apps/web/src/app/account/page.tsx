@@ -24,6 +24,7 @@ import { ProfilePlayingLevelEditor } from '@/components/profile/profile-playing-
 import { ProfilePlayingGoalsEditor } from '@/components/profile/profile-playing-goals-editor';
 import { ProfileWeeklyAvailabilityEditor } from '@/components/profile/profile-weekly-availability-editor';
 import { ProfilePreferredVenuesEditor } from '@/components/profile/profile-preferred-venues-editor';
+import { ProfileAboutMeEditor } from '@/components/profile/profile-about-me-editor';
 import { SignOutNotice } from '@/components/auth/sign-out-lifecycle';
 import { sessionRecoverySignin } from '@/lib/auth-navigation';
 
@@ -281,6 +282,14 @@ export default function AccountPage() {
                     document.getElementById('profile-location-form')?.focus(),
                   );
                 }}
+              />
+              <ProfileAboutMeEditor
+                sessionId={profileSessionId}
+                profile={profile}
+                readLatestProfile={() => readObservedProfile(profileSessionId) ?? profile}
+                onSessionChanged={editorSessionChanged}
+                onProfileObserved={(next) => reportProfile(profileSessionId, next)}
+                onSaved={(next, from) => reportFieldSave(profileSessionId, next, from)}
               />
             </div>
           ) : null}

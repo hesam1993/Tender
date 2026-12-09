@@ -93,6 +93,53 @@ test(
     const city = { cityId: 'ir-tehran', neighborhoodId: 'ir-tehran-r8321845' };
     const otherCity = { cityId: 'ir-mashhad', neighborhoodId: 'ir-mashhad-n3575234091' };
 
+    await t.test(
+      'About me saves and clears only its own field under the shared version',
+      async () => {
+        const author = await actor();
+        const patch = (path, body, session = headers(author)) =>
+          fetch(base + '/profile/' + path, {
+            method: 'PATCH',
+            headers: { ...session, Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        assert.equal((await saveLocation(author, { ...city, version: 0 })).status, 200);
+        assert.equal(
+          (await patch('playing-goals', { version: 1, playingGoals: ['singles'] })).status,
+          200,
+        );
+        assert.equal(
+          (await patch('weekly-availability', { version: 2, windows: ['evening'] })).status,
+          200,
+        );
+        const courts = await patch('preferred-venues', { version: 3, venueIds: ['mock-venue-a'] });
+        assert.equal(courts.status, 200);
+        const before = await courts.json();
+        const aboutMe = 'می‌روم 🎾\n\n<t> Café https://example.test';
+        assert.equal((await patch('about-me', { version: 4, aboutMe }, {})).status, 401);
+        assert.equal(
+          (await patch('about-me', { version: 4, aboutMe, userId: player.userId })).status,
+          400,
+        );
+        const long = await patch('about-me', { version: 4, aboutMe: '🎾'.repeat(301) });
+        assert.equal(long.status, 400);
+        assert.equal((await long.json()).field, 'aboutMe');
+        const saved = await patch('about-me', { version: 4, aboutMe: '  ' + aboutMe + '\n' });
+        assert.equal(saved.status, 200);
+        const current = { ...before, version: 5, aboutMe };
+        assert.deepEqual(await saved.json(), current);
+        assert.deepEqual(await (await read(author)).json(), current);
+        assert.equal((await (await read(player)).json()).aboutMe, undefined);
+        const stale = await patch('about-me', { version: 4, aboutMe: ' ' });
+        assert.equal(stale.status, 409);
+        assert.deepEqual(await stale.json(), { status: 'profile-conflict', profile: current });
+        const cleared = await patch('about-me', { version: 5, aboutMe: '  \n  ' });
+        assert.equal(cleared.status, 200);
+        assert.deepEqual(await cleared.json(), { ...before, version: 6 });
+        assert.deepEqual(await (await read(author)).json(), { ...before, version: 6 });
+      },
+    );
+
     assert.equal((await updateVenues({ version: 0, venueIds: ['mock-venue-a'] })).status, 400);
     assert.equal((await saveLocation(player, { ...city, version: 0 })).status, 200);
     const saved = await updateVenues({ version: 1, venueIds: ['mock-venue-d', 'mock-venue-a'] });

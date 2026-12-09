@@ -46,6 +46,86 @@ async function signInNewPlayer(page: Page, origin: string | undefined) {
   await expect(page).toHaveURL('/account');
 }
 
+test('players can edit and clear About me without losing their draft on failure or conflict', async ({
+  page,
+  baseURL,
+}) => {
+  await signInNewPlayer(page, baseURL);
+  const editor = page.getByRole('region', { name: messages.profileAboutMe });
+  const edit = editor.getByRole('button', { name: messages.profileAboutMeEdit });
+  const save = editor.getByRole('button', { name: messages.profileAboutMeSave });
+  const input = editor.getByRole('textbox', { name: messages.profileAboutMe });
+  const path = profilePath + '/about-me';
+  const routePattern = '**' + path;
+  const bio = 'می‌روم 🎾\n\nPractice <strong>singles</strong> https://example.test';
+  await expect(editor.getByText(messages.profileAboutMeEmpty)).toBeVisible();
+  await edit.click();
+  await expect(input).toBeFocused();
+  await expect(editor.getByText(messages.profileAboutMePrivacy)).toBeVisible();
+  await input.fill('🎾'.repeat(301));
+  await expect(input).toHaveValue('🎾'.repeat(301));
+  await expect(editor.getByText(messages.profileAboutMeCount(301, 300))).toBeVisible();
+  await expect(editor.getByText(messages.profileAboutMeOverLimit(1))).toBeVisible();
+  await expect(save).toBeDisabled();
+  await editor.getByRole('button', { name: messages.cancel, exact: true }).click();
+  await expect(edit).toBeFocused();
+  await expect(editor.getByText(messages.profileAboutMeEmpty)).toBeVisible();
+
+  await edit.click();
+  await input.fill('  ' + bio + '\n');
+  await save.click();
+  await expect(editor.getByText(messages.profileAboutMeSaved)).toBeVisible();
+  await page.reload();
+  const summary = editor.getByText(bio, { exact: true });
+  await expect(summary).toBeVisible();
+  expect(await summary.innerText()).toBe(bio);
+  await expect(summary.locator('strong')).toHaveCount(0);
+  await expect(editor.getByRole('link')).toHaveCount(0);
+
+  await edit.click();
+  await expect(input).toHaveValue(bio);
+  const draft = 'تمرین انفرادی';
+  await input.fill(draft);
+  await page.route(routePattern, (route) => route.fulfill({ status: 503 }));
+  await save.click();
+  await expect(editor.getByText(messages.profileAboutMeUnconfirmed)).toBeVisible();
+  await expect(input).toHaveValue(draft);
+  await page.unroute(routePattern);
+
+  const { session } = await (await page.request.get('/api/v1/auth/current-session')).json();
+  const { version } = await (
+    await page.request.get(profilePath, { headers: { 'X-Tender-Session-Id': session.id } })
+  ).json();
+  const latestBio = 'Doubles 🎾';
+  const concurrent = await page.request.patch(path, {
+    headers: { Origin: baseURL ?? '', 'X-Tender-Session-Id': session.id },
+    data: { version, aboutMe: latestBio },
+  });
+  expect(concurrent.ok()).toBe(true);
+  await save.click();
+  await expect(editor.getByText(messages.profileAboutMeConflict)).toBeVisible();
+  await expect(editor.getByText(latestBio, { exact: true })).toBeVisible();
+  await expect(input).toHaveValue(draft);
+  await editor.getByRole('button', { name: messages.profileAboutMeSaveDraft }).click();
+  await expect(editor.getByText(draft, { exact: true })).toBeVisible();
+
+  await edit.click();
+  await input.fill('  \n  ');
+  await page.route(
+    routePattern,
+    async (route) => {
+      expect((await route.fetch()).ok()).toBe(true);
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(editor.getByText(messages.profileAboutMeSaved)).toBeVisible();
+  await expect(editor.getByText(messages.profileAboutMeEmpty)).toBeVisible();
+  await page.reload();
+  await expect(editor.getByText(messages.profileAboutMeEmpty)).toBeVisible();
+});
+
 test('verified players can save a name, resolve stale edits, and recover interrupted saves', async ({
   page,
   baseURL,

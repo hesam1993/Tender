@@ -6,7 +6,37 @@ import {
   profilePlayingLevelUpdateSchema,
   profileWeeklyAvailabilityUpdateSchema,
   profilePlayingGoalsUpdateSchema,
+  profileAboutMeUpdateSchema,
 } from '@tender/contracts';
+
+test('About me stores up to 300 normalized graphemes and accepts a blank to clear it', () => {
+  const aboutMe = 'می‌روم  🎾\n\nCafé <tennis> https://example.test';
+  assert.deepEqual(
+    profileAboutMeUpdateSchema.parse({
+      version: 3,
+      aboutMe: '  ' + aboutMe.normalize('NFD') + '  ',
+    }),
+    { version: 3, aboutMe },
+  );
+  const family = '👨‍👩‍👧‍👦';
+  assert.equal(
+    profileAboutMeUpdateSchema.parse({ version: 3, aboutMe: family.repeat(300) }).aboutMe,
+    family.repeat(300),
+  );
+  assert.deepEqual(profileAboutMeUpdateSchema.parse({ version: 3, aboutMe: ' \n ' }), {
+    version: 3,
+    aboutMe: null,
+  });
+  for (const invalid of [
+    { version: 3, aboutMe: family.repeat(301) },
+    { version: 3, aboutMe: 'Tennis\u0000' },
+    { version: 3, aboutMe: 'Tennis\uD800' },
+    { version: 3, aboutMe, playingGoals: ['singles'] },
+    { version: 3 },
+  ]) {
+    assert.equal(profileAboutMeUpdateSchema.safeParse(invalid).success, false);
+  }
+});
 
 test('display names preserve Persian half-spaces and count normalized visible characters', () => {
   assert.equal(displayNameSchema.parse('  علی‌رضا  '), 'علی‌رضا');

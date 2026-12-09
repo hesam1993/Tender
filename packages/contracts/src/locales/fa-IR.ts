@@ -14,6 +14,7 @@ export const authMessages = {
 } as const;
 
 export const profileMessages = {
+  aboutMeRequirements: 'درباره من باید متن معتبر و حداکثر ۳۰۰ نویسه باشد.',
   displayNameRequirements:
     'نام نمایشی باید ۲ تا ۴۰ نویسه و دست‌کم یک حرف فارسی یا لاتین داشته باشد. می‌توانید از رقم، فاصله، نیم‌فاصلهٔ فارسی، خط تیره و آپاستروف هم استفاده کنید.',
 } as const;
